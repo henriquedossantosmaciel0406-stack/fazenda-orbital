@@ -13,11 +13,17 @@ export async function connectHttpRoom(op,code,handlers){
   let active=true,timer,seq=1,after=0,pending=null,failures=0,alone=size===1;
   const queue=[];
   const known={};
-  let lastPoll=0,movingUntil=0;
+  let lastPoll=-Infinity,movingUntil=0,wakePending=false;
+  let membership='';
   let inFlight=false, due=Infinity, retrying=false;
-  const motion=motionLinks(id,(to,description)=>enqueue({to,msg:{t:'ice',description}}),handlers.onMsg);
+  const motion=motionLinks(id,(to,description)=>enqueue({to,msg:{t:'ice',description}}),handlers.onMsg,wakePoll);
+  function wakePoll(){
+    if(!active||retrying)return;
+    if(inFlight)wakePending=true;
+    else schedule(0);
+  }
   function schedule(ms){
-    ms=Math.max(ms,180-(performance.now()-lastPoll));
+    ms=Math.max(ms,115-(performance.now()-lastPoll));
     const deadline=performance.now()+ms;
     if(!active || inFlight || deadline>=due)return;
     clearTimeout(timer);due=deadline;timer=setTimeout(poll,ms);
@@ -35,7 +41,11 @@ export async function connectHttpRoom(op,code,handlers){
       if(i!==-1)queue.splice(i,1);
     }
     queue.push(packet);
-    if(!retrying && (!['pos','sync','farm'].includes(m.t) || (m.t==='pos' && !alone)))schedule(12);
+    if(!retrying){
+      // Agrupa quadros no relay. O primeiro movimento após repouso sai imediatamente.
+      if(m.t==='pos')schedule(Math.max(0,lastPoll+180-performance.now()));
+      else if(m.t!=='sync')schedule(12);
+    }
   }
   function stop(){
     if(!active)return;
@@ -53,11 +63,17 @@ export async function connectHttpRoom(op,code,handlers){
         while(queue.length&&pending.length<48){const p=queue[0],len=JSON.stringify(p).length;if(n+len>160000&&pending.length)break;n+=len;pending.push(queue.shift());}
       }
       const idle=!!readOnlyPoll && pending.length===0;
+      const notifyPeers=pending.some(p=>!['pos','sync'].includes(p.msg.t));
       const reply=await request({op:'poll',id,token,seq,after,known,idle,packets:pending});
       if(!active)return;
       if(!idle)seq++;
       pending=null;failures=0;retrying=false;alone=reply.size===1;
-      motion.members(reply.peers||[]);
+      const peers=reply.peers||[];
+      motion.members(peers);
+      const nextMembership=peers.map(p=>p.id).sort().join(',');
+      if(op==='host'&&membership&&membership!==nextMembership)motion.wake();
+      membership=nextMembership;
+      if(notifyPeers)motion.wake();
       for(const event of reply.events){
         if(!active)break;
         if(event.msg?.t==='pos')movingUntil=performance.now()+450;
@@ -68,9 +84,12 @@ export async function connectHttpRoom(op,code,handlers){
         movingUntil=performance.now()+450;
         handlers.onMsg(pose.from,pose.msg);
       }
-      const urgent=queue.some(p=>!['farm','sync'].includes(p.msg.t));
-      const idleDelay=alone?4500:motion.ready()?3200:performance.now()<movingUntil?180:420;
-      delay=reply.events.length>=64||(!alone&&urgent)?12:idleDelay;
+      const urgent=queue.some(p=>p.msg.t!=='sync'&&p.msg.t!=='pos');
+      let idleDelay=performance.now()<movingUntil?180:700;
+      if(alone)idleDelay=4500;
+      else if(motion.roomReady())idleDelay=op==='host'?4000:16000;
+      delay=reply.events.length>=64||urgent?12:idleDelay;
+      if(!alone&&queue.some(p=>p.msg.t==='pos'))delay=Math.min(delay,Math.max(0,lastPoll+180-performance.now()));
     }catch(e){
       if(!active)return;
       if(motion.roomReady()&&(!e.status||e.status===410||e.status===429||e.status>=500)){
@@ -82,8 +101,8 @@ export async function connectHttpRoom(op,code,handlers){
         close();handlers.onGone();return;
       }
       retrying=true;delay=Math.min(4000,250*2**failures)+Math.random()*350;
-    }finally{inFlight=false;if(active)schedule(delay||235);}
+    }finally{inFlight=false;if(active)schedule(wakePending&&!retrying?0:(delay??235));wakePending=false;}
   }
   addEventListener('pagehide',close);schedule(10);
-  return {id,close,admin:action=>request({op:'admin',id,token,...action}),directPoses:true,sendHost:msg=>enqueue({msg}),sendTo:(to,msg)=>enqueue({to,msg}),broadcast:(msg,except)=>enqueue({except,msg})};
+  return {id,close,admin:async action=>{const result=await request({op:'admin',id,token,...action});motion.wake(action.player);wakePoll();return result;},directPoses:true,sendHost:msg=>enqueue({msg}),sendTo:(to,msg)=>enqueue({to,msg}),broadcast:(msg,except)=>enqueue({except,msg})};
 }

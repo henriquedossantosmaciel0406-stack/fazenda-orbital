@@ -30,7 +30,7 @@ const FARM_RECT = { x0: -104, x1: -4, z0: -104, z1: 18 };
 const LOCAL = new URLSearchParams(location.search).get('net') === 'local';
 
 let scene, camera, world, nickOf = () => 'Jogador';
-const N = { mode: 'solo', code: null, tr: null, myId: null, remotes: new Map(), tPos: 0, tFarm: 0, tSync: 0, tCull: 0, last: { x: 0, z: 0, r: 0 }, clock: 0 };
+const N = { mode: 'solo', code: null, tr: null, myId: null, remotes: new Map(), tPos: 0, tFarm: 0, tSync: 0, tCull: 0, last: { x: 0, z: 0, r: 0 }, poseSeq: 0, clock: 0 };
 
 const rid = () => Math.random().toString(36).slice(2, 8);
 const inFarm = (x, z) => x > FARM_RECT.x0 && x < FARM_RECT.x1 && z > FARM_RECT.z0 && z < FARM_RECT.z1;
@@ -322,7 +322,7 @@ function handle(fromId, m) {
       // apresenta o host e os demais ao novo jogador
       N.tr.sendTo(fromId, hello());
       N.tr.sendTo(fromId, { t: 'farm', id: N.myId, s: makeSnapshot() });
-      N.tSync = 0; N.tPos = 0;
+      N.tSync = 0; N.tPos = 0; N.forcePose=true;
       for (const r of N.remotes.values()) {
         N.tr.sendTo(fromId, { t: 'hi', id: r.id, nick: r.nick });
         if (r.snap) N.tr.sendTo(fromId, { t: 'farm', id: r.id, s: r.snap });
@@ -343,6 +343,10 @@ function handle(fromId, m) {
     return;
   }
   if (m.t === 'pos') {
+    if(Number.isSafeInteger(m.poseSeq)){
+      if(m.poseSeq<=(r.lastPoseSeq||0))return;
+      r.lastPoseSeq=m.poseSeq;
+    }
     const owner = m.farm ? N.remotes.get(m.farm) : null;
     const off = owner ? SLOT_OFFSET[owner.slot] : null;
     const level=Number.isInteger(m.can)&&m.can>=1&&m.can<=CANS.length?m.can:0;
@@ -357,6 +361,8 @@ function handle(fromId, m) {
     }
     r.petType=Object.hasOwn(PETS,m.pet)?m.pet:null;
     r.target.set(m.x + (off?.x || 0), Number.isFinite(m.jump)?Math.min(2,Math.max(0,m.jump)):0, m.z + (off?.z || 0)); r.yaw = m.r;
+    const spacing=N.clock-r.receivedAt;
+    if(!r.fresh&&spacing>0&&spacing<0.55)r.predictFor=Math.min(.20,Math.max(.08,spacing));
     r.receivedAt=N.clock;
     r.velocity.set(Number.isFinite(m.vx)?m.vx:0,0,Number.isFinite(m.vz)?m.vz:0).clampLength(0,16);
     if (r.fresh) { r.pos.copy(r.target); r.fresh = false; }
@@ -542,7 +548,7 @@ export async function joinRoom(code) {
         N.tr.sendHost(hello());
       });
     } finally { clearTimeout(timer); N.admission=null; }
-    N.tPos = 0;
+    N.tPos = 0; N.forcePose=true;
     sendFarm();
     refreshChip();
     showToast('Conectado a sala ' + code, 'mission');
@@ -737,7 +743,7 @@ export function updateNet(dt) {
   if (N.mode !== 'host' && N.mode !== 'guest') return;
   N.clock += dt;
   const play_ = state.mode === 'play';
-  // posicao: ~10 vezes por segundo, ou a cada 1 segundo parado
+  // Movimento frequente, parada imediata e correção periódica para pacotes perdidos.
   N.tPos -= dt;
   if (N.tPos <= 0) {
     let x = camera.position.x, z = camera.position.z, farm = onParcel(x,z,state.islandUnlocked) ? N.myId : null;
@@ -753,25 +759,33 @@ export function updateNet(dt) {
     const yaw=+r.toFixed(3),pet=state.activePet;
     const can=HOTBAR[state.selectedSlot]?.type==='can'?canLevel(state):0;
     const moved=can!==N.last.can||x!==N.last.x||z!==N.last.z||yaw!==N.last.r||jump!==N.last.jump||farm!==N.last.farm||pet!==N.last.pet;
-    const elapsed=N.clock-(N.last.sent??N.clock);
+    const elapsed=N.clock-(N.lastSample??N.clock);
+    N.lastSample=N.clock;
     const continuous=farm===N.last.farm && elapsed>0 && Math.hypot(x-N.last.x,z-N.last.z)<=16*elapsed;
     const vx=continuous?+((x-N.last.x)/elapsed).toFixed(1):0;
     const vz=continuous?+((z-N.last.z)/elapsed).toFixed(1):0;
     const stopped=!moved && (N.last.vx||N.last.vz);
-    if(moved || stopped || N.clock-(N.last.sent??-Infinity)>=1){
-      send({t:'pos',jump,pet,can,id:N.myId,farm,x,z,vx,vz,r:yaw});
+    if(N.forcePose || moved || stopped || N.clock-(N.last.sent??-Infinity)>=4){
+      N.forcePose=false;
+      send({t:'pos',poseSeq:++N.poseSeq,jump,pet,can,id:N.myId,farm,x,z,vx,vz,r:yaw});
       N.last={x,z,vx,vz,can,r:yaw,jump,farm,pet,sent:N.clock};
     }
-    N.tPos=play_?0.07:0.25;
+    N.tPos=play_?0.05:0.25;
   }
   N.tFarm -= dt;
-  if (N.tFarm <= 0) { N.tFarm = 2; sendFarm(); }
+  if (N.tFarm <= 0) { N.tFarm = 2; if(N.remotes.size)sendFarm(); }
   N.tSync -= dt;
-  if (N.tSync <= 0 && N.mode === 'host') { N.tSync = 1; sendSync(); }
+  if(N.mode==='host'&&N.remotes.size){
+    const event=state.event?.id,boom=state.boom?.crop;
+    if(N.tSync<=0||event!==N.lastEvent||boom!==N.lastBoom||state.merchantUntil!==N.lastMerchant){
+      N.lastEvent=event;N.lastBoom=boom;N.lastMerchant=state.merchantUntil;
+      N.tSync=4;sendSync();
+    }
+  }
   // avatares suaves + etiquetas sempre de frente + estruturas animadas
   const k = 1 - Math.exp(-dt * 17);
   for (const r of N.remotes.values()) {
-    predicted.copy(r.target).addScaledVector(r.velocity,Math.min(0.10,N.clock-r.receivedAt));
+    predicted.copy(r.target).addScaledVector(r.velocity,Math.min(r.predictFor||.10,N.clock-r.receivedAt));
     if (r.pos.distanceToSquared(predicted)>900) r.pos.copy(r.target);
     else r.pos.lerp(predicted,k);
     r.avatar.position.copy(r.pos);

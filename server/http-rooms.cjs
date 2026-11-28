@@ -79,7 +79,7 @@ if not idle and seq==me.batch+1 then
   end
   me.batch=seq
 end
-if changed or now-me.seen>=10000 then me.seen=now;persist() end
+if changed or now-me.seen>=25000 then me.seen=now;persist() end
 local rows={}
 if after<me.count then rows=redis.call('XRANGE',inbox(id),tostring(after+1)..'-0','+','COUNT',64) end
 local poses={}
