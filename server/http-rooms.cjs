@@ -65,6 +65,8 @@ if not idle and seq==me.batch+1 then
   for _,p in ipairs(packets) do
     if p.signal then
       if p.to~=id and members[p.to] and members[p.to].rtc then post(p.to,id,'@ice:'..p.wire) end
+    elseif p.fire and (not members[p.fire] or members[p.fire].nick~='rick' or (p.fire~=id and id~=room.host)) then
+      -- Só Rick origina o efeito. O anfitrião também pode encaminhá-lo.
     elseif p.pose then
       if p.dragon and me.nick~='rick' then
         local msg=cjson.decode(p.wire);msg.pet=cjson.null;p.wire=cjson.encode(msg)
@@ -136,7 +138,7 @@ module.exports=async function handle(req,res){
           if(Buffer.byteLength(wire)>65536)throw fail(413,'Mensagem grande demais.');
           const pose=p.msg.t==='pos'&&p.msg.id===id&&!p.msg.to&&!p.to&&!p.except&&[p.msg.x,p.msg.z,p.msg.r].every(Number.isFinite);
           if(pose&&Buffer.byteLength(wire)>1024)throw fail(413,'Posição grande demais.');
-          return {wire,pose,dragon:pose&&p.msg.pet==='dragon',...(p.to?{to:p.to}:{}),...(p.except?{except:p.except}:{})};
+          return {wire,pose,...(p.msg.t==='dragonfire'?{fire:identity.test(p.msg.id)?p.msg.id:'invalid'}:{}),dragon:pose&&p.msg.pet==='dragon',...(p.to?{to:p.to}:{}),...(p.except?{except:p.except}:{})};
         });
       }
     }

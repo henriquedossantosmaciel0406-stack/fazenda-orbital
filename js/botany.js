@@ -288,7 +288,14 @@ export function fillCrop(P,key,g,ready,sick,mutation) {
   }
   if(mutation && g>.22){
     const at=mutation;
-    if(at===CONFIG.mutations.rime){
+    if(at===CONFIG.mutations.dragonfire){
+      for(let i=0;i<6;i++){
+        const a=i*spiral,x=.53*Math.cos(a),z=.53*Math.sin(a),h=.30+.09*(i%3);
+        leaf(x,.15,z,a,.26,.13,1.24,0xec4e27);
+        gem(x,.19+h*.4,z,.068,h*.55,.068,0xffbd43).rotation.z=.21*Math.sin(a);
+        gem(x+.07,.55+h,z-.04,.031,.059,.031,0xffde78);
+      }
+    }else if(at===CONFIG.mutations.rime){
       for(let i=0;i<5;i++){
         const a=i*TAU/5,x=.66*Math.sin(a),z=.66*Math.cos(a),y=.34+.14*(i%3);
         rod([x,y-.27,z],[x,y+.31,z],.022,0xc4f5ff);

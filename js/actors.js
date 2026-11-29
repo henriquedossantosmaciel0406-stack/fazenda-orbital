@@ -1,3 +1,4 @@
+import {dressDragon,animateDragon,dragonBreath} from './dragon.js';
 import {touchesSolid} from './collision.js';
 import * as THREE from 'three';
 import {geo, mat} from './world.js';
@@ -76,7 +77,7 @@ export function animateFarmer(root,t,walk,air=0){
 }
 
 export const PETS={
-  dragon:{name:'Dragão de obsidiana',cost:0,admin:true,desc:'Exclusivo de Rick. Velocidade tripla, crescimento e rega em dobro, mais 200 espaços de estoque.'},
+  dragon:{name:'Dragão de obsidiana',cost:0,admin:true,desc:'Exclusivo de Rick. Velocidade tripla, crescimento e rega em dobro, mais 200 espaços de estoque. Sopro de Brasa (F) transforma as plantas próximas.'},
   cat:{name:'Gato malhado',cost:0,desc:'Gato de botas claras e cauda em gancho.'},
   dog:{name:'Corgi caramelo',cost:160,desc:'Patinhas curtas e lenço de explorador.'},
   rabbit:{name:'Coelho da lua',cost:240,desc:'Orelha caída e patas largas para saltar.'},
@@ -141,7 +142,9 @@ function obsidianDragon(){
   }
   profile(tail,black,[[-.63,.16,.01,.024],[-.40,.08,.054,.07],[-.20,.02,.09,.10],[0,0,.13,.12]]);
   for(let i=0;i<4;i++)piece(core,geo('cone',.064,.13,5),ember,0,.63+i*.044,-.32+i*.15);
-  batch(core);batch(head);batch(tail);root.userData.pet={body,head,tail,legs,wings,type:'dragon'};return root;
+  batch(core);batch(head);batch(tail);root.userData.pet={body,head,tail,legs,wings,type:'dragon'};
+  dressDragon(root,body).catch(()=>{/* Modelo leve disponível durante falha de rede. */});
+  return root;
 }
 export function makePet(type){
   if(type==='dragon')return obsidianDragon();
@@ -245,6 +248,7 @@ export function followPet(pet,owner,dt,t,world){
   data.body.rotation.z=0;
   data.head.rotation.y=0;
   if(data.type==='dragon'){
+    animateDragon(pet,dt,t,pace);
     data.body.position.y=.44+.10*Math.sin(t*4);
     data.wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*.53*Math.sin(t*(4+pace*2)));
   }else if(data.type==='cat'){
@@ -285,8 +289,11 @@ export function companion(scene) {
       }
       if(pet)followPet(pet,owner,dt,t,world);
     },
+    breathe(x,z){dragonBreath(pet,x,z);},
     remove(){
       if(!pet)return;
+      const data=pet.userData.pet;data.removed=true;
+      if(data.rig){data.rig.mixer.stopAllAction();data.rig.mixer.uncacheRoot(data.rig.rig);}
       scene.remove(pet);pet.traverse(o=>{if(o.userData.ownedGeometry)o.geometry.dispose();});pet=null;
     }
   };

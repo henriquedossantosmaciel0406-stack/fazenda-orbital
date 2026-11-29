@@ -1,3 +1,4 @@
+import {api as accountRequest} from './cloud.js';
 import {workField} from './field-abilities.js';
 import { cooperativeRows } from './prestige.js';
 import {CANS,canLevel,canEfficiency} from './gear.js';
@@ -10,7 +11,7 @@ import { fillCrop, fillTree, varySpecimen } from './botany.js';
 // recebem apenas as APIs necessarias, sem importacao circular.
 import * as THREE from 'three';
 import {
-  state, bus, HOTBAR, save, addXp, addMoney, reputation, priceBonus, stockFree, waterCap, maxEnergy, perk, cropUnlocked,
+  state, bus, dragonActive, HOTBAR, save, addXp, addMoney, reputation, priceBonus, stockFree, waterCap, maxEnergy, perk, cropUnlocked,
   buildingLevel, eventActive, hasResearch, soilGrowth, soilDouble, treeLimit, mutKey
 } from './state.js';
 import { CONFIG, growthCredit, seedRarity } from './config.js';
@@ -1117,10 +1118,37 @@ function interact() {
 
 const CLOSE_ON_E = ['shop', 'research', 'drones', 'factory', 'structure', 'contracts', 'inventory'];
 
+const breathButton=document.getElementById('dragonBreath');
+let breathPending=false,breathReadyAt=0;
+function breathPlots(){
+  return state.plots.filter(p=>p.available&&p.crop&&p.mutation!=='dragonfire'&&Math.hypot(p.x-camera.position.x,p.z-camera.position.z)<=6);
+}
+async function castDragonBreath(){
+  if(!dragonActive()||breathPending||state.mode!=='play'||state.paused||isModalOpen()||isResumeVisible())return;
+  const remaining=Math.ceil((breathReadyAt-performance.now())/1000);
+  if(remaining>0){showToast('Sopro recarregando · '+remaining+' s','info');return;}
+  if(!breathPlots().length){showToast('Chegue a até 6 m de um cultivo na sua fazenda.','info');return;}
+  breathPending=true;
+  try{
+    const result=await accountRequest('admin',{command:'dragonfire'});
+    if(!result.ok){showToast(result.error||'Não foi possível ativar o sopro.','bad');return;}
+    if(!dragonActive()||state.mode!=='play'||state.paused||isModalOpen())return;
+    const plots=breathPlots();
+    if(!plots.length)return;
+    const distance=p=>Math.hypot(p.x-camera.position.x,p.z-camera.position.z);
+    const near=plots.reduce((a,b)=>distance(a)<=distance(b)?a:b);
+    for(const p of plots){p.mutation='dragonfire';p.dirty=true;burst(p.x,.65,p.z,0xff7829,8,.65,1.4);}
+    myPet.breathe(near.x,near.z);
+    bus.emit('dragonfire',{x:near.x,z:near.z});
+    breathReadyAt=performance.now()+12000;
+    save();play('harvest');showToast('Brasa de dragão · '+plots.length+' canteiro(s)','good');
+  }finally{breathPending=false;}
+}
 function bindInteraction() {
   addEventListener('keydown', e => {
     if (state.mode !== 'play' || e.repeat) return;
     const open = isModalOpen();
+    if(e.code==='KeyF'){void castDragonBreath();return;}
     if (e.code === 'KeyE') {
       if (open) { if (CLOSE_ON_E.includes(modalId())) closeModal(); return; }
       if (state.paused || isResumeVisible()) return;
@@ -1267,6 +1295,7 @@ export function initGame(sceneRef, cameraRef, worldRef) {
   initScenery(scene, camera, world);
   initDrones(scene, api, world);
   bindInteraction();
+  breathButton.onclick=()=>void castDragonBreath();
   cullFar();
   return api;
 }
@@ -1295,6 +1324,13 @@ export function updateGame(dt) {
     const now=performance.now();
     if(now>=radar.until||!radar.plot.crop)radar=null;
     else if(now>=radar.next){pillar(radar.plot.x,radar.plot.z,0x87ffee,15);radar.next=now+450;}
+  }
+  const showBreath=dragonActive()&&state.mode==='play';
+  if(breathButton.hidden===showBreath)breathButton.hidden=!showBreath;
+  if(showBreath){
+    const seconds=Math.ceil((breathReadyAt-performance.now())/1000);
+    const label=breathPending?'Ativando…':seconds>0?'Sopro · '+seconds+' s':'Sopro · F';
+    if(breathButton.textContent!==label)breathButton.textContent=label;
   }
   clock += dt; updateWater(dt);
   if(state.mode==='play')myPet.update(state.activePet,camera.position,dt,clock,world);

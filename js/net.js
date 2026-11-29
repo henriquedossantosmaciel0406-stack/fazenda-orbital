@@ -337,6 +337,12 @@ function handle(fromId, m) {
   }
   const r = N.remotes.get(m.id) || (m.t === 'farm' || m.t === 'pos' ? addRemote(m.id, null) : null);
   if (!r) return;
+  if(m.t==='dragonfire'){
+    if(r.nick?.toLowerCase()==='rick'&&Number.isFinite(m.x)&&Number.isFinite(m.z)){
+      const off=SLOT_OFFSET[r.slot];r.pet.breathe(m.x+off.x,m.z+off.z);
+    }
+    return;
+  }
   if (m.t === 'spray') {
     const off=SLOT_OFFSET[r.slot];
     if ([m.x,m.y,m.z,m.tx,m.ty,m.tz].every(Number.isFinite)) waterJet(m.x+off.x,m.y,m.z+off.z,m.tx+off.x,m.ty,m.tz+off.z,m.type);
@@ -733,6 +739,7 @@ export function initNet(sceneRef, cameraRef, getNick, worldRef) {
     }
     return false;
   };
+  bus.on('dragonfire',data=>{if(N.tr){send({t:'dragonfire',id:N.myId,...data});sendFarm();}});
   bus.on('irrigate', data => { if (N.tr) send({t:'spray',id:N.myId,...data}); });
   addEventListener('beforeunload', () => leave(true));
 }

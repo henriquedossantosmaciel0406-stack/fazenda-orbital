@@ -7,7 +7,7 @@ export function motionLinks(self,signal,receive,onWake){
     const link=links.get(id);links.delete(id);
     if(link){link.pc.onconnectionstatechange=null;link.pc.close();}
   }
-  const roomTypes=new Set(['hi','farm','bye','spray','gift','giftok','giftno','full']);
+  const roomTypes=new Set(['hi','farm','bye','spray','dragonfire','gift','giftok','giftno','full']);
   function attach(link,channel){
     channel.onclose=()=>{if(links.get(link.id)===link)onWake();};
     if(channel.label==='room'){
@@ -22,6 +22,7 @@ export function motionLinks(self,signal,receive,onWake){
         }
         let msg;try{msg=JSON.parse(e.data);}catch{return;}
         if(!msg||!roomTypes.has(msg.t)||(!sender.host&&msg.id!==sender.id))return;
+        if(msg.t==='dragonfire'&&!sender.host&&!sender.admin)return;
         // Só o anfitrião encaminha mensagens de outro membro.
         if(!sender.host&&[...roster.values()].some(p=>p.host))return;
         receive(sender.host?null:sender.id,msg);

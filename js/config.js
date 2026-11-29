@@ -43,6 +43,7 @@ export const CONFIG = {
 
   // Mutacoes: sorteadas ao plantar; a planta mutante brilha e rende itens especiais (mais valiosos).
   mutations: {
+    dragonfire:{name:'Brasa de dragão',chance:0,mult:8,yield:1,color:0xff5928,delay:0},
     rime:{name:'Geada rendada',chance:.012,mult:2.7,yield:1,color:0xa3f0ff,level:4,delay:.07},
     firefly:{name:'Vaga-lume',chance:.014,mult:2.4,yield:1,color:0xd0ed68,level:3,delay:.055},
     geode:{name:'Geodo aberto',chance:.009,mult:3.6,yield:1,color:0xb484fd,level:6,delay:.10},

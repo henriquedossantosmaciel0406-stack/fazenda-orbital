@@ -23,6 +23,9 @@
 .touch #touchActions button {touch-action:manipulation;min-height:44px}
 .touch #touchActions [data-key="KeyR"] {background:#276b78}
 @media(max-height:480px){.touch #touchActions,.touch #movePad{bottom:58px}.touch #movePad{width:90px;height:90px}}
+#dragonBreath{position:absolute;right:12px;bottom:86px;pointer-events:auto;touch-action:manipulation;background:#452633;color:#ffe3a1;border:2px solid #c97c57;padding:9px 14px;font:inherit;cursor:pointer}
+.touch #dragonBreath{bottom:calc(max(77px,15vh) + 152px);min-height:44px}
+@media(max-height:480px){.touch #dragonBreath{bottom:210px}}
 </style>
 <link rel="stylesheet" href="assets/interface.css"/>
 </head>
@@ -40,6 +43,7 @@
 <div id="hud" class="hidden">
   <div id="movePad" aria-label="Direcional de movimento"><span aria-hidden="true"></span></div>
   <div id="touchActions"><button data-key="KeyE">Usar</button><button data-key="KeyR">Regar</button><button data-key="Space">Pular</button><button data-key="KeyI">Mochila</button><button data-key="KeyP">Menu</button><button data-key="KeyK">Técnicas</button></div>
+  <button id="dragonBreath" type="button" title="Sopro de Brasa (F) · transmuta cultivos num raio de 6 m" hidden>Sopro · F</button>
   <div id="crosshair"></div>
   <div id="flash" class="flash"></div>
 
