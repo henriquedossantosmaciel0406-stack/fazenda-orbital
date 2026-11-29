@@ -1,8 +1,8 @@
-import {techniques,learnLock,learnTechnique,castTechnique} from './field-abilities.js';
+import {techniques,learnLock,learnTechnique} from './field-abilities.js';
 import {setSprite} from './pixel-sprites.js';
 // Prestigio ("Ascensao"): reinicia a fazenda em troca de Estrelas, gastas em melhorias permanentes
 // e que liberam plantas exclusivas. Conquistas, album, pets, recompensa diaria e configuracoes ficam.
-import { state, save, setObjective, perk, waterCap, maxEnergy } from './state.js';
+import { state, hasOrbitalPass, save, setObjective, perk, waterCap, maxEnergy } from './state.js';
 import {planetAt} from './planets.js';
 import { CONFIG } from './config.js';
 import { settle } from './cloud.js';
@@ -24,7 +24,7 @@ export function ascendGain() {
 }
 
 // A partir da quarta ascensão cada patente abre outro nível nos nove ramos.
-const perkLimit = def => def.max + Math.max(0,state.prestige.rank-3);
+const perkLimit = def => def.once?1:def.max + Math.max(0,state.prestige.rank-3);
 export const perkCost = (def, lv) => def.base + def.step * lv;
 
 export function buyPerk(id) {
@@ -77,10 +77,10 @@ export async function ascend() {
 }
 
 export function openPrestige(start){
-  const quick=start==='techniques';
+  const quick=start==='techniques'&&hasOrbitalPass();
   let confirming=false,selectedSkill=quick?(techniques.find(t=>state.prestige.abilities?.[t.id])||techniques[0]).id:'growth';
   openModal({
-    id: 'prestige', initialTab:quick?1:0, title: 'Prestígio', wide: true, hint: 'Pressione ESC para voltar',
+    id: 'prestige', initialTab:quick||start==='skills'||start==='techniques'?1:0, title: 'Prestígio', wide: true, hint: 'Pressione ESC para voltar',
     build(body) {
       const p = state.prestige;
       body.append(el('p', 'hint', 'Ascensoes: ' + p.rank + '  |  Estrelas: ' + p.stars + '  |  Total ganho: ' + p.total));
@@ -130,6 +130,8 @@ export function openPrestige(start){
 }
 
 const branches = [
+  {name:'Ecologia de campo',page:3,rank:2,requires:'growth',skills:['rotation','nursery','roots']},
+  {name:'Operações de campo',page:3,rank:2,requires:'water',skills:['dynamo','vein','rescue']},
   {name:'Cultivo', skills:['growth','yield','mut']},
   {name:'Engenharia', skills:['water','energy','xp']},
   {name:'Comércio', skills:['cash','market','start']},
@@ -173,19 +175,21 @@ function drawSkills(box, selected, remember){
   }
   const pageOf=b=>b.page??(b.requires?1:0);
   const technique=techniques.find(t=>t.id===selected);
-  const page=technique?3:pageOf(branches.find(b=>b.skills.includes(selected)));
+  const page=technique?4:pageOf(branches.find(b=>b.skills.includes(selected)));
   const switcher=el('div','tabs');
-  for(const [i,label] of ['Fundamentos','Especializações','Maestrias','Técnicas'].entries()){
+  const pages=['Fundamentos','Especializações','Maestrias','Campo'];
+  if(hasOrbitalPass())pages.push('Técnicas do Rick');
+  for(const [i,label] of pages.entries()){
     const button=el('button','tab'+(page===i?' active':''),label);
     button.type='button';button.setAttribute('aria-pressed',String(page===i));
-    button.onclick=()=>{remember(i===3?techniques[0].id:branches.find(b=>pageOf(b)===i).skills[0]);refreshModal();};
+    button.onclick=()=>{remember(i===4?techniques[0].id:branches.find(b=>pageOf(b)===i).skills[0]);refreshModal();};
     switcher.append(button);
   }
   box.append(switcher);
   if(technique){
     const p=state.prestige;
     map.classList.add('technique-map');
-    for(const branch of ['Exploração','Lavoura']){
+    for(const branch of new Set(techniques.map(t=>t.branch))){
       const lane=el('section','grove-lane');lane.append(el('h4','',branch));
       for(const t of techniques.filter(t=>t.branch===branch)){
         const learned=!!p.abilities?.[t.id];
@@ -206,7 +210,9 @@ function drawSkills(box, selected, remember){
         return;
       }
       const {useFieldTechnique}=await import('./game.js');
-      const result=castTechnique(t,p,useFieldTechnique);
+      action.disabled=true;
+      const result=await useFieldTechnique(t.id);
+      action.disabled=false;
       if(result.error){showToast(result.error,'info');return;}
       closeModal();save();play('upgrade');updateHUD();showToast(result.text,'good');
     };

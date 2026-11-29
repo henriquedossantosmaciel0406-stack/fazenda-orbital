@@ -1,5 +1,5 @@
 import {api as accountRequest} from './cloud.js';
-import {workField} from './field-abilities.js';
+import {workField,castTechnique,techniques} from './field-abilities.js';
 import { cooperativeRows } from './prestige.js';
 import {CANS,canLevel,canEfficiency} from './gear.js';
 import {companion} from './actors.js';
@@ -11,7 +11,7 @@ import { fillCrop, fillTree, varySpecimen } from './botany.js';
 // recebem apenas as APIs necessarias, sem importacao circular.
 import * as THREE from 'three';
 import {
-  state, bus, dragonActive, HOTBAR, save, addXp, addMoney, reputation, priceBonus, stockFree, waterCap, maxEnergy, perk, cropUnlocked,
+  state, bus, hasOrbitalPass, addRP, dragonActive, HOTBAR, save, addXp, addMoney, reputation, priceBonus, stockFree, waterCap, maxEnergy, perk, cropUnlocked,
   buildingLevel, eventActive, hasResearch, soilGrowth, soilDouble, treeLimit, mutKey
 } from './state.js';
 import { CONFIG, growthCredit, seedRarity } from './config.js';
@@ -172,7 +172,8 @@ function buildCrop(plot) {
 function plantPlot(plot, cropKey, byDrone) {
   if (!cropKey || plot.crop || state.seeds[cropKey] <= 0 || !cropUnlocked(CONFIG.crops[cropKey])) return false;
   state.seeds[cropKey]--;
-  plot.crop = cropKey; plot.progress = 0; plot.water = 0; plot.sick = false; plot.lastCrop = cropKey; plot.dirty = true;
+  const rotated=plot.lastCrop&&plot.lastCrop!==cropKey&&perk('rotation');
+  plot.crop = cropKey; plot.progress = 0; plot.water = rotated?4:0; plot.sick = false; plot.lastCrop = cropKey; plot.dirty = true;
   plot.mutation = rollMutation();
   addXp(byDrone ? 2 : 4 + CONFIG.crops[cropKey].level);
   burst(plot.x, 0.7, plot.z, plot.mutation ? CONFIG.mutations[plot.mutation].color : CONFIG.crops[cropKey].color, plot.mutation ? 24 : 10, 1.5, 2);
@@ -190,6 +191,14 @@ function waterPlot(plot, byDrone) {
   state.water -= used;
   plot.water = Math.min(12, plot.water + used*(byDrone?1:canEfficiency(state)));
   plot.progress = Math.min(crop.growTime, plot.progress + growthCredit(plot,used * 2));
+  if(!byDrone&&perk('roots')){
+    let driest;
+    for(const other of state.plots){
+      if(other===plot||!other.available||!other.crop||other.water>=12||Math.hypot(other.x-plot.x,other.z-plot.z)>6)continue;
+      if(!driest||other.water<driest.water)driest=other;
+    }
+    if(driest){driest.water=Math.min(12,driest.water+used*.5);burst(driest.x,.55,driest.z,0x65d5df,5,.5,1);}
+  }
   const wasSick = plot.sick;
   plot.sick = false; plot.dirty = true;
   if (!byDrone) {
@@ -220,6 +229,7 @@ function harvestPlot(plot, byDrone) {
   if (mut) { const k = mutKey(mutKeyName, plot.crop); state.mutated[k] = (state.mutated[k] || 0) + amount; state.stats.mutations++; }
   else state.crops[plot.crop] += amount;
   if (hasResearch('recycle') && Math.random() < 0.35) { state.seeds[plot.crop]++; if (!byDrone) showToast('Semente recuperada', 'good'); }
+  if(!byDrone&&perk('nursery')&&!state.seeds[plot.crop]&&!state.plots.some(other=>other!==plot&&other.crop===plot.crop))state.seeds[plot.crop]=1;
   const key = plot.crop;
   plot.lastCrop = key; plot.crop = null; plot.mutation = null; plot.progress = 0; plot.water = 0; plot.sick = false; plot.dirty = true;
   addXp(byDrone ? Math.round(crop.xp * 0.6) : crop.xp);
@@ -976,6 +986,7 @@ function mineCrystal(node) {
   const n = 1 + (Math.random() < 0.4 ? 1 : 0);
   state.crystals += n; node.ready = false; node.timer = 90; node.mesh.visible = false;
   burst(node.x, 1.4, node.z, 0x59E6FF, 24, 3, 4);
+  if(perk('vein'))addRP(4);
   addXp(8); play('harvest');
   showToast('Coletou ' + n + ' cristal(is)', 'good');
 }
@@ -983,6 +994,7 @@ function mineCrystal(node) {
 function useWaterPump() {
   const cap = waterCap();
   if (state.water >= cap - 0.01) { showToast('Regador cheio', 'info'); return; }
+  if(perk('dynamo'))state.energy=Math.min(maxEnergy(),state.energy+(cap-state.water)*.5);
   state.water = cap;
   burst(world.pumpPosition.x, 1.6, world.pumpPosition.z, 0x4FC3F7, 24, 2, 3);
   play('water'); showToast('Regador reabastecido', 'good');
@@ -1301,8 +1313,23 @@ export function initGame(sceneRef, cameraRef, worldRef) {
 }
 
 let radar=null;
-export function useFieldTechnique(id){
+let techniquePending=false;
+export async function useFieldTechnique(id){
+  const t=techniques.find(v=>v.id===id);
+  if(!t||!hasOrbitalPass()||state.mode!=='play')return {error:'Técnica exclusiva do Rick.'};
+  if(techniquePending)return {error:'Aguarde a ativação.'};
+  techniquePending=true;
+  try{
+    const result=await accountRequest('admin',{command:'field-technique'});
+    if(!result.ok)return {error:result.error||'A sessão do Rick precisa estar conectada.'};
+    if(state.mode!=='play'||!hasOrbitalPass())return {error:'Entre na fazenda para usar.'};
+    return castTechnique(t,state.prestige,performTechnique);
+  }finally{techniquePending=false;}
+}
+function performTechnique(id){
   return workField(id,{
+    trees:state.trees,pickFruit:t=>stockFree()>0&&harvestTree(t,false),
+    effect:(p,color)=>burst(p.x,.8,p.z,color,12,1,2),
     plots:state.plots,position:camera.position,
     ready:p=>p.crop&&p.progress>=CONFIG.crops[p.crop].growTime,
     harvest:p=>stockFree()>0&&harvestPlot(p,false),

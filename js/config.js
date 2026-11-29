@@ -220,6 +220,12 @@ export const CONFIG = {
   prestige: {
     minLevel: 12,
     perks: [
+      {id:'rotation',name:'Rotação de culturas',desc:'Troque a espécie do último plantio e a nova muda começa com 4 unidades de umidade.',icon:'assets/items/planter.png',once:true,base:3,step:0,max:1},
+      {id:'nursery',name:'Viveiro de reserva',desc:'Colher à mão o último exemplar de uma espécie sem sementes na mochila recupera uma semente.',icon:'assets/items/lettuce.png',once:true,base:4,step:0,max:1},
+      {id:'roots',name:'Rede de raízes',desc:'Ao regar à mão, parte da água chega ao cultivo vizinho mais seco num raio de 6 m.',icon:'assets/items/drip.png',once:true,base:5,step:0,max:1},
+      {id:'dynamo',name:'Dínamo da bomba',desc:'Ao encher o regador na bomba, cada unidade de água reposta gera meia unidade de energia.',icon:'assets/items/cell.png',once:true,base:3,step:0,max:1},
+      {id:'vein',name:'Leitura de veio',desc:'Extrair cristais na ilha registra uma amostra e rende 4 PP para o laboratório.',icon:'assets/items/crystal.png',once:true,base:4,step:0,max:1},
+      {id:'rescue',name:'Baliza de resgate',desc:'Um drone descarregado longe da base pode ser recolhido após 8 segundos. O resgate continua exigindo energia.',icon:'assets/items/droneStatue.png',once:true,base:5,step:0,max:1},
       {id:'sereno',name:'Malha de sereno',desc:'À noite, o tanque recebe 0,05 unidade de água por segundo por nível.',icon:'assets/items/pond.png',base:4,step:2,max:4},
       {id:'pluvio',name:'Calha de tempestade',desc:'Cada nível recolhe 20% mais água da chuva para o tanque.',icon:'assets/items/rain.png',base:5,step:2,max:4},
       {id:'foton',name:'Célula de meio-dia',desc:'Cada nível aumenta em 15% a parcela de energia gerada pela luz do dia.',icon:'assets/items/cell.png',base:6,step:2,max:4},

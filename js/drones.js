@@ -1,6 +1,6 @@
 // Drones agricolas: modelo 3D, IA simples (regar, colher, replantar), bateria, carregamento e painel de status.
 import * as THREE from 'three';
-import { state, bus, stockFree, droneLimit, hasResearch, maxEnergy, walletLabel } from './state.js';
+import { state, bus, perk, stockFree, droneLimit, hasResearch, maxEnergy, walletLabel } from './state.js';
 import { CONFIG } from './config.js';
 import { geo, mat, glow } from './world.js';
 import { addOutline } from './toon.js';
@@ -196,7 +196,7 @@ function updateOne(e, dt, t) {
     e.vel.multiplyScalar(0.9);
     e.deadTimer += dt;
     const atPad = Math.hypot(p.x - pad.x, p.z - pad.z) < 1.2;
-    if (state.energy >= 8 && (atPad || e.deadTimer >= 30)) {
+    if (state.energy >= 8 && (atPad || e.deadTimer >= (perk('rescue')?8:30))) {
       if (!atPad) recoverDrone(d); else { d.status = 'charging'; e.taskText = 'Carregando'; }
     }
   } else if (d.status === 'charging') {

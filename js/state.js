@@ -76,7 +76,7 @@ export function enableOrbitalPass(pets) {
   state.prestige.rank=Math.max(10,state.prestige.rank);
   state.prestige.stars=Math.max(9999,state.prestige.stars);
   state.prestige.total=Math.max(state.prestige.total,state.prestige.stars);
-  for(const skill of CONFIG.prestige.perks)state.prestige.upgrades[skill.id]=skill.max+Math.max(0,state.prestige.rank-3);
+  for(const skill of CONFIG.prestige.perks)state.prestige.upgrades[skill.id]=skill.once?1:skill.max+Math.max(0,state.prestige.rank-3);
   state.prestige.abilities=Object.fromEntries(techniques.map(t=>[t.id,true]));
   state.rp=Math.max(9999,state.rp);
   state.speedLevel=CONFIG.upgrades.speed.max;

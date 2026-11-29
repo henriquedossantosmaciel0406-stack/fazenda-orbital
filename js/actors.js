@@ -232,10 +232,10 @@ export function followPet(pet,owner,dt,t,world){
   target.set(owner.x,0,owner.z);dir.subVectors(target,p);dir.y=0;
   const gy=(x,z)=>world&&world.surfaceY?world.surfaceY(x,z):0;
   let distance=dir.length();
-  if(!pet.userData.placed || distance>11){p.set(owner.x,gy(owner.x,owner.z),owner.z);pet.userData.placed=true;distance=0;}
+  if(!pet.userData.placed || distance>(data.type==='dragon'?36:11)){p.set(owner.x,gy(owner.x,owner.z),owner.z);pet.userData.placed=true;distance=0;}
   let speed=0;
-  if(distance>1.35){
-    speed=Math.min(8,(distance-1.35)*3);dir.normalize();let dx=dir.x*speed*dt,dz=dir.z*speed*dt;
+  if(distance>1.35&&!data.breath){
+    speed=data.type==='dragon'?Math.min(42,(distance-1.35)*5):Math.min(8,(distance-1.35)*3);dir.normalize();let dx=dir.x*speed*dt,dz=dir.z*speed*dt;
     const free=(x,z)=> !world || (world.isWalkable(x,z) && !world.colliders.some(c=>touchesSolid(c,x,z,0.13)));
     if(free(p.x+dx,p.z))p.x+=dx;
     if(free(p.x,p.z+dz))p.z+=dz;
@@ -293,7 +293,7 @@ export function companion(scene) {
     remove(){
       if(!pet)return;
       const data=pet.userData.pet;data.removed=true;
-      if(data.rig){data.rig.mixer.stopAllAction();data.rig.mixer.uncacheRoot(data.rig.rig);}
+      if(data.rig){data.rig.flame.geometry.dispose();data.rig.flame.material.dispose();data.rig.mixer.stopAllAction();data.rig.mixer.uncacheRoot(data.rig.rig);}
       scene.remove(pet);pet.traverse(o=>{if(o.userData.ownedGeometry)o.geometry.dispose();});pet=null;
     }
   };

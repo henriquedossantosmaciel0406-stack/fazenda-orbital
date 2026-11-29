@@ -739,7 +739,7 @@ export function bindUI(cb) {
   $('resume').addEventListener('click', () => { showResume(false); lockFn(); });
 
   addEventListener('keydown', e => {
-    if(e.code==='KeyK'&&!e.repeat&&state.mode==='play'&&!modal){openPrestige('techniques');return;}
+    if(e.code==='KeyK'&&!e.repeat&&state.mode==='play'&&!modal){openPrestige(adminSession?'techniques':'skills');return;}
     if (e.code === 'Escape' && modal) {
       // Esc volta ao menu de pausa quando estiver em submenu, ou fecha a janela
       if (state.mode === 'play' && ['settings', 'stats', 'achievements'].includes(modal.id)) openPauseMenu();

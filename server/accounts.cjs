@@ -57,18 +57,30 @@ async function issue(req,res,a,remember){
 }
 function allowedSave(data,nick){
   if(!data || nick.toLowerCase()==='rick')return data;
+  if(data.prestige){delete data.prestige.abilities;delete data.prestige.cooldowns;}
   if(Array.isArray(data.plots))for(const p of data.plots)if(p?.mutation==='dragonfire')p.mutation=null;
   if(data.activePet==='dragon')data.activePet=null;
   if(Array.isArray(data.adoptedPets))data.adoptedPets=data.adoptedPets.filter(k=>k!=='dragon');
   return data;
 }
 const validSave=s=>s&&typeof s==='object'&&Array.isArray(s.plots)&&Number.isFinite(s.level);
-const view=a=>({ok:true,nick:a.nick,orbitalPass:a.nick.toLowerCase()==='rick',save:a.save,revision:a.revision,lastSaveId:a.lastSaveId||null});
+// Devolve o investimento nas quatro técnicas que eram públicas nos saves antigos.
+function retiredStars(abilities){
+  return Object.entries({beacon:2,recall:3,reap:3,sow:3}).reduce((n,[id,cost])=>n+(abilities?.[id]===true?cost:0),0);
+}
+function visibleSave(a){
+  const p=a.save?.prestige;
+  if(a.nick.toLowerCase()==='rick'||!p?.abilities)return a.save;
+  const refund=retiredStars(p.abilities);
+  const prestige={...p,stars:(p.stars||0)+refund};delete prestige.abilities;delete prestige.cooldowns;
+  return {...a.save,prestige};
+}
+const view=a=>({ok:true,nick:a.nick,orbitalPass:a.nick.toLowerCase()==='rick',save:visibleSave(a),revision:a.revision,lastSaveId:a.lastSaveId||null});
 function adminAction(a,data,roomOnly=false){
   if(a.nick.toLowerCase()!=='rick')throw fail(403,'Comando exclusivo de Rick.');
   const commands=['clear','dawn','noon','sunset','night'];
   const events=['tempest','aurora','rain','rainbow','festival','solar','drought','boom','dew','pollen','solstice','frostfront','vortex','lenticular'];
-  if(!roomOnly){commands.push('dragonfire','orchard','refill','irrigate','cure', 'sample');events.push('meteor','urgent','merchant');}
+  if(!roomOnly){commands.push('field-technique','dragonfire','orchard','refill','irrigate','cure', 'sample');events.push('meteor','urgent','merchant');}
   if(commands.includes(data.command))return {command:data.command};
   if(events.includes(data.event))return {event:data.event};
   throw fail(400,'Comando desconhecido.');
@@ -146,6 +158,10 @@ module.exports=async function api(req,res,route,attempt=0){
       if(opId && a.lastSaveId===opId && a.revision===data.revision+1)return send(200,{ok:true,revision:a.revision});
       if(data.revision!==a.revision)throw fail(409,'Há progresso mais recente em outro navegador. Reabra o jogo para carregá-lo.');
       if(data.save!==null&&!validSave(data.save))throw fail(400,'Progresso inválido.');
+      if(a.nick.toLowerCase()!=='rick'&&data.save?.prestige?.abilities){
+        // Uma aba antiga ainda envia as técnicas. Reembolsa só a posse já registrada.
+        data.save.prestige.stars=(data.save.prestige.stars||0)+retiredStars(a.save?.prestige?.abilities);
+      }
       a.save=allowedSave(data.save,a.nick);a.lastSaveId=opId;a.revision++;await backend(req).write(a);return send(200,{ok:true,revision:a.revision});
     }
     if(route==='logout'){a.sessions=a.sessions.filter(s=>s.hash!==key);await backend(req).write(a);cookie(req,res,'',0);return send(200,{ok:true});}
