@@ -49,7 +49,7 @@ let onLogoutCb = () => {};
 let resumeVisible = false;
 
 export function setLockHandler(fn) { lockFn = fn; }
-export function isModalOpen() { return !!modal; }
+export function isModalOpen() { return !!modal || !!state.prisonActive; }
 export function modalId() { return modal ? modal.id : null; }
 
 // ---------- Notificacoes (canto superior direito) ----------
@@ -290,6 +290,7 @@ export function makeTabs(body, names) {
 }
 
 export function openModal(opts) {
+  if(state.prisonActive)return;
   const same = modal && modal.id === opts.id;
   const wasOpen = !!modal;
   modal = { id: opts.id, title: opts.title, build: opts.build, opts, tab: same ? modal.tab : (opts.initialTab||0) };
@@ -483,7 +484,7 @@ async function openAdmin(){
     body.append(section('Fazendas na sala'));
     const players=netInfo().remotes;
     if(!players.length)body.append(el('p','hint','Entre em uma sala com outro jogador para ajudar a fazenda dele.'));
-    if(players.length)body.append(el('p','hint','Escolha um amigo. Cada brincadeira aparece por 10 segundos na tela dele.'));
+    if(players.length)body.append(el('p','hint','Escolha um amigo. A prisão orbital é uma missão opcional com cutscene e três desafios; Libertar encerra a missão.'));
     for(const player of players){
       body.append(row({title:player.nick,buttons:[['irrigate','Regar fazenda'],['cure','Curar cultivos'],...Object.entries(prankNames)].map(([command,label])=>({
         label,onClick:async()=>{
@@ -752,7 +753,7 @@ export function bindUI(cb) {
   // Pointer Lock: Esc libera o mouse e abre o menu de pausa
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement) { showResume(false); return; }
-    if (state.mode === 'play' && !modal && !resumeVisible) openPauseMenu();
+    if (state.mode === 'play' && !modal && !resumeVisible && !state.prisonActive) openPauseMenu();
   });
   document.addEventListener('pointerlockerror', () => { if (state.mode === 'play' && !modal) showResume(true); });
 }
