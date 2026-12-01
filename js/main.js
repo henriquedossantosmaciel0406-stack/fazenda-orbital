@@ -1,4 +1,4 @@
-import {flush} from './cloud.js';
+import {settle} from './cloud.js';
 // Ponto de entrada: renderer, cena, camera, loop principal e ligacao dos modulos.
 import * as THREE from 'three';
 import { createWorld } from './world.js';
@@ -109,8 +109,9 @@ bindUI({
     if (session.imported) { showToast('Progresso anterior importado para a conta ' + session.nick, 'mission'); session.imported = false; }
   },
   onMultiplayer: () => openMultiplayer(),
-  onLogout: () => { if (state.mode === 'play') save(); location.reload(); },
+  onLogout: () => { location.reload(); },
   onQuit: () => {
+    save(true);void settle();
     if (document.pointerLockElement) document.exitPointerLock();
     showMainMenu(true);
   },
@@ -131,8 +132,9 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   applyResolution();
 });
-addEventListener('beforeunload', () => { if (state.mode === 'play') save(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && state.mode === 'play') {save();void flush();} });
+function checkpoint(){if(state.mode==='play')save(true);void settle();}
+addEventListener('pagehide',checkpoint);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint();});
 
 // ---------- Loop ----------
 const clock = new THREE.Clock();
