@@ -26,7 +26,7 @@ async function putObject(path,value){
       allowOverwrite:!!expected,...(expected?{ifMatch:expected}:{})});
     value[etag]=result.etag;
   }catch(error){
-    if(error instanceof BlobPreconditionFailedError||/already exists/i.test(error.message))throw collision();
+    if(error instanceof BlobPreconditionFailedError||/already exists/i.test(error.message)){console.warn('orbital-storage-write-conflict',expected?'update':'create');throw collision();}
     throw error;
   }
 }
