@@ -2,7 +2,7 @@
 const {hash,fail}=require('./store.cjs');
 const {randomUUID}=require('node:crypto');
 const etag=Symbol('etag');
-const options={access:'private',addRandomSuffix:false};
+const options={access:'private',addRandomSuffix:false,cacheControlMaxAge:60};
 const objectKey=(prefix,nick)=>prefix+'/v1/players/'+hash(nick.toLowerCase())+'.json';
 const collision=()=>Object.assign(fail(503,'Armazenamento ocupado. O progresso será sincronizado novamente.'),{retryable:true});
 
@@ -17,7 +17,7 @@ async function freshObject(path){
   const temporary='orbital/internal/read/'+randomUUID()+'.json';
   let copied=false;
   try{
-    await copy(path,temporary,{...options,allowOverwrite:false,ifMatch:meta.etag,cacheControlMaxAge:60});copied=true;
+    await copy(path,temporary,{...options,allowOverwrite:true,ifMatch:meta.etag,cacheControlMaxAge:60});copied=true;
     const value=await fetchObject(temporary);
     if(!value)throw fail(503,'Não foi possível ler a versão atual do progresso.');
     value[etag]=meta.etag;
