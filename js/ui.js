@@ -511,7 +511,7 @@ export function openPauseMenu() {
         menuButton('Continuar', () => closeModal()),
         ...(adminSession?[menuButton('Observatório ADM',openAdmin)]:[]),
         menuButton('Mochila',()=>{closeModal(false);toggleInventory();},'secondary'),
-        menuButton('Salvar', () => { save(); showToast('Jogo salvo', 'good'); play('buy'); }),
+        menuButton('Salvar', async () => { save(true); if(!hosted||visiting||await settle()){showToast('Progresso salvo', 'good');play('buy');}else showToast('Cópia local salva. Sincronização com a nuvem pendente.', 'info'); }),
         menuButton('Multiplayer', () => onMultiplayerCb(), 'secondary'),
         menuButton('Configuracoes', openSettings, 'secondary'),
         menuButton('Estatisticas', openStats, 'secondary'),
@@ -729,7 +729,8 @@ export function bindUI(cb) {
   $('mpBtn').addEventListener('click', e => { e.preventDefault(); initAudio(); onMultiplayerCb(); });
   $('logoutBtn').addEventListener('click', async e => {
     e.preventDefault();
-    if(hosted&&!visiting){await settle();const r=await api('logout',{});if(!r.ok){showToast(r.error,'bad');return;}}
+    if(state.mode==='play'){state.paused=true;save(true);}
+    if(hosted&&!visiting){if(!await settle()){showToast('Sincronização pendente. Seu progresso está neste navegador. Tente sair novamente quando a conexão voltar.','bad');return;}const r=await api('logout',{});if(!r.ok){showToast(r.error,'bad');return;}}
     setRemember('',false);onLogoutCb();
   });
   $('settingsBtn').addEventListener('click', e => { e.preventDefault(); initAudio(); openSettings(); });
