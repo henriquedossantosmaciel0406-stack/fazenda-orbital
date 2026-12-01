@@ -1,5 +1,6 @@
 import {settle} from './cloud.js';
 import {renderPrison} from './orbital-prison.js';
+import {renderPrankShot} from './farm-pranks.js';
 import {initVortex,updateVortex} from './vortex-eye.js';
 import {initEventShowcase,updateEventShowcase} from './event-showcase.js';
 import {initSignatureScenes,updateSignatureScenes,renderSignatureShot} from './event-signatures.js';
@@ -162,7 +163,7 @@ renderer.setAnimationLoop(() => {
   updateEventShowcase(dt,renderer);
   updateSignatureScenes(dt);
   if (++frame % 3 === 0) renderer.shadowMap.needsUpdate = true;
-  if(!renderPrison(renderer,camera.aspect)){renderer.render(scene,camera);renderSignatureShot(renderer,ema);}
+  if(!renderPrison(renderer,camera.aspect)){renderer.render(scene,camera);if(!renderPrankShot(renderer,ema))renderSignatureShot(renderer,ema);}
 
   // Resolucao dinamica: se o FPS cair, reduz a nitidez; se sobrar folga, devolve aos poucos.
   if (!document.hidden && raw < 0.5) ema += (raw * 1000 - ema) * 0.05;
