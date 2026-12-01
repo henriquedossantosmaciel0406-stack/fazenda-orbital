@@ -46,6 +46,11 @@ if op=='host' or op=='join' then
 end
 local me=members[id]
 if not me or me.proof~=proof then return {410,'Sua conexão com esta sala expirou.'} end
+if op=='resume' then
+  if me.nick~=nick or ((ARGV[10]=='host')~=(id==room.host)) then return {403,'Reconexão não autorizada.'} end
+  me.seen=now;me.rtc=ARGV[14]=='1';me.compact=ARGV[11]=='1';me.proof=ARGV[9];me.pose=nil;me.poseSeq=nil
+  persist();return {200,'ok',total,me.batch+1,me.count}
+end
 if op=='admin' then
   if nick~='rick' or me.nick~=nick then return {403,'Comando exclusivo de Rick.'} end
   local recipient=ARGV[10]~='' and ARGV[10] or room.host
@@ -106,14 +111,18 @@ module.exports=async function handle(req,res){
     if(req.method!=='POST')throw fail(405,'Use POST.');
     if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)throw fail(403,'Origem inválida.');
     const d=await accounts.body(req), {op,code}=d;
-    if(!['host','join','poll','leave','admin'].includes(op)||typeof code!=='string'||!/^[A-Z0-9]{6}$/.test(code))throw fail(400,'Código ou operação inválidos.');
+    if(!['host','join','poll','leave','admin','resume'].includes(op)||typeof code!=='string'||!/^[A-Z0-9]{6}$/.test(code))throw fail(400,'Código ou operação inválidos.');
     const admission=op==='host'||op==='join';
-    let id=d.id,token=d.token,nick='',packets=[],action=null;
+    let id=d.id,token=d.token,nick='',packets=[],action=null,newToken=null;
     if(admission){
       const {a}=await accounts.current(req);nick=a.nick.toLowerCase();
       id=randomUUID();token=randomBytes(32).toString('hex');
     }else{
       if(!identity.test(id)||typeof token!=='string'||!/^([a-f0-9]{64})$/.test(token))throw fail(401,'Sessão da sala inválida.');
+      if(op==='resume'){
+        if(!['host','join'].includes(d.role))throw fail(400,'Tipo de reconexão inválido.');
+        const {a}=await accounts.current(req);nick=a.nick.toLowerCase();newToken=randomBytes(32).toString('hex');
+      }
       if(op==='admin'){
         const {a}=await accounts.current(req);
         if(d.player){
@@ -143,10 +152,11 @@ module.exports=async function handle(req,res){
       }
     }
     const known=Object.fromEntries(Object.entries(d.known||{}).filter(([peer,v])=>identity.test(peer)&&Number.isSafeInteger(v)).slice(0,6));
-    const result=await redis('EVAL',roomScript,1,'orbital:v1:{room-'+code+'}',op,id,hash(token),nick,Date.now(),d.seq||0,d.after||0,JSON.stringify(packets),JSON.stringify(action),op==='admin'&&d.player||'',d.compact?'1':'0',JSON.stringify(known),d.idle===true&&packets.length===0?'1':'0',d.rtc===true?'1':'0');
+    const result=await redis('EVAL',roomScript,1,'orbital:v1:{room-'+code+'}',op,id,hash(token),nick,Date.now(),d.seq||0,d.after||0,JSON.stringify(packets),op==='resume'?hash(newToken):JSON.stringify(action),op==='resume'?d.role:op==='admin'&&d.player||'',d.compact?'1':'0',JSON.stringify(known),d.idle===true&&packets.length===0?'1':'0',d.rtc===true?'1':'0');
     const [status,message,size,rows,positions,members]=result;
     if(status!==200)throw fail(status,message);
     if(admission)return send(200,{ok:true,id,token,size,readOnlyPoll:true});
+    if(op==='resume')return send(200,{ok:true,id,token:newToken,size,readOnlyPoll:true,resumed:true,seq:rows,after:positions});
     if(op==='admin')return send(200,{ok:true});
     const events=(rows||[]).map(([cursor,fields])=>({cursor:Number(cursor.split('-')[0]),from:fields[1]||null,...(fields[3].startsWith('@ice:')?{ice:JSON.parse(fields[3].slice(5))}:fields[3]==='@gone'?{gone:true}:fields[3].startsWith('@admin:')?{admin:JSON.parse(fields[3].slice(7))}:{msg:JSON.parse(fields[3])})}));
     const poses=(positions||[]).map(([id,version,from,wire])=>({id,version,from:from||null,msg:JSON.parse(wire)}));
