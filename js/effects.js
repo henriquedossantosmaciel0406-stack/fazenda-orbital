@@ -6,7 +6,8 @@ const MAX_PARTICLES = 500;
 let scene, camera;
 let pPoints, pPos, pCol, pVel, pLife, pMax, pCursor = 0;
 let rain, rainIntensity = 0, rainTarget = 0;
-let meteor = null;
+let meteor = null,impactRing=null,impactAge=0;
+const meteorAxis=new THREE.Vector3(0,1,0),meteorDirection=new THREE.Vector3();
 const tmpColor = new THREE.Color();
 let particleScale = 1;
 
@@ -43,11 +44,19 @@ export function initEffects(currentScene, currentCamera) {
 
   // --- Meteorito (um unico objeto reutilizado) ---
   meteor = new THREE.Group();
-  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0xFF9A3C, emissive: 0xFF5A1A, emissiveIntensity: 1.4, flatShading: true }));
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), new THREE.MeshBasicMaterial({ color: 0xFFB060, transparent: true, opacity: 0.25 }));
-  meteor.add(rock, glow);
-  meteor.visible = false; meteor.userData = { active: false, target: new THREE.Vector3(), t: 0, done: null };
+  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 2), new THREE.MeshStandardMaterial({ color: 0x70504a, emissive: 0xff682d, emissiveIntensity: .68, roughness:.84, flatShading: true }));
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1.42, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffa764, transparent: true, opacity: 0.17, depthWrite:false, blending:THREE.AdditiveBlending }));
+  meteor.add(rock,glow);
+  const tail=new THREE.Group();meteor.add(tail);
+  for(let i=0;i<3;i++){
+    const length=7+i*3.2;const cone=new THREE.Mesh(new THREE.ConeGeometry(1.28+i*.30,length,32,1,true),new THREE.MeshBasicMaterial({color:[0xffe5ae,0xff9d52,0xd95742][i],transparent:true,opacity:[.36,.20,.10][i],side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+    cone.position.y=length*.5;tail.add(cone);
+  }
+  meteor.userData.rock=rock;meteor.userData.tail=tail;
+  meteor.visible = false; Object.assign(meteor.userData,{active:false,target:new THREE.Vector3(),t:0,done:null});
   scene.add(meteor);
+  impactRing=new THREE.Mesh(new THREE.TorusGeometry(1,.07,8,80),new THREE.MeshBasicMaterial({color:0xffbd77,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending}));
+  impactRing.rotation.x=-Math.PI/2;impactRing.visible=false;scene.add(impactRing);
 }
 
 export function setEffectsQuality(quality) {
@@ -120,16 +129,20 @@ export function updateEffects(dt) {
   rainIntensity += (rainTarget - rainIntensity) * Math.min(1, dt * 1.5);
   rain.update(dt,rainIntensity,camera.position);
 
+  // O anel de chegada se dissipa sem clarão de tela.
+  if(impactRing?.visible){impactAge+=dt;impactRing.scale.setScalar(.5+impactAge*9);impactRing.material.opacity=.45*Math.max(0,1-impactAge/1.3);if(impactAge>=1.3)impactRing.visible=false;}
   // Meteorito
   const m = meteor.userData;
   if (m.active) {
     m.t += dt / 1.8;
     const t = Math.min(1, m.t);
     meteor.position.set(m.target.x - 40 * (1 - t), 70 * (1 - t * t) + 0.5, m.target.z - 25 * (1 - t));
-    meteor.rotation.x += dt * 4; meteor.rotation.z += dt * 3;
+    meteorDirection.set(-40,140*Math.max(.08,t),-25).normalize();
+    m.tail.quaternion.setFromUnitVectors(meteorAxis,meteorDirection);m.rock.rotation.x+=dt*3.4;m.rock.rotation.z+=dt*2.3;
     burst(meteor.position.x, meteor.position.y, meteor.position.z, 0xFF9A3C, 2, 0.5, 0.5);
     if (t >= 1) {
       m.active = false; meteor.visible = false;
+      if(impactRing){impactAge=0;impactRing.visible=true;impactRing.position.set(m.target.x,.18,m.target.z);impactRing.scale.setScalar(.5);}
       burst(m.target.x, 0.6, m.target.z, 0xFFB060, 40, 6, 5);
       burst(m.target.x, 0.6, m.target.z, 0xFFE9A0, 25, 3, 7);
       if (m.done) m.done();
