@@ -565,6 +565,9 @@ export function openSettings() {
         media:'Equilibrado: nuvens, planeta, contornos e sombras de 1024 px.',
         alta:'Detalhado: planeta com anéis, 500 estrelas à noite, sombras suaves de 2048 px e mais partículas.'
       }[state.settings.quality]));
+      const scare=el('div','setting');scare.append(el('span',null,'Susto do Vórtice Violeta'));
+      const toggle=el('button',state.settings.vortexScare!==false?'active':'',state.settings.vortexScare!==false?'Ativado':'Desativado');toggle.type='button';toggle.setAttribute('aria-pressed',String(state.settings.vortexScare!==false));
+      toggle.onclick=()=>{state.settings.vortexScare=state.settings.vortexScare===false;save();refreshModal();};scare.append(toggle);body.append(scare,el('p','hint','Susto breve em pixel art, sem flashes. O olho permanece visível no céu.'));
       body.append(menuButton('Voltar', back, 'secondary'));
     }
   });
