@@ -437,7 +437,7 @@ function receiveGift(m) {
   const from = (N.remotes.get(m.id) || { nick: m.nick || 'Um amigo' }).nick;
   play('mission'); showToast(from + ' enviou ' + n + ' ' + giftName(m.kind, m.key), 'mission');
   sendTo(m.id, { t: 'giftok', gid: m.gid });
-  save();
+  save(true);
 }
 function giftResult(m) {
   const p = pending.get(m.gid);
