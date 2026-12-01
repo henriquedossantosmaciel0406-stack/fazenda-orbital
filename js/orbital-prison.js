@@ -60,7 +60,9 @@ function makeScene(){
 }
 function start(){
   if(mission||state.mode!=='play')return;
+  let visuals;try{visuals=makeScene();}catch(error){console.warn('Prisão orbital indisponível:',error.name);showToast('Não foi possível abrir a missão orbital.','bad');return;}
   save(true);closeModal(false);state.prisonActive=true;state.paused=true;
+  const hud=document.getElementById('hud'),hudWasHidden=hud?.classList.contains('hidden');hud?.classList.add('hidden');
   if(document.pointerLockElement)document.exitPointerLock();
   const root=node('section','','position:fixed;inset:0;z-index:1001;color:#e9f6ff;font:15px system-ui;pointer-events:none;');
   const top=node('div','','position:absolute;top:0;left:0;right:0;padding:16px 20px;background:#0b1426d9;display:flex;align-items:center;justify-content:space-between;gap:12px;');
@@ -68,7 +70,7 @@ function start(){
   top.append(title,button('Sair da missão',()=>finish(false),true));
   const panel=node('div','','pointer-events:auto;position:absolute;left:50%;bottom:25px;transform:translateX(-50%);width:min(650px,92vw);box-sizing:border-box;background:#111e32ed;border:1px solid #6b9caf;padding:16px;box-shadow:0 12px 40px #0009;');
   root.append(top,panel);document.body.append(root);
-  mission={...makeScene(),root,panel,title,phase:'intro',start:performance.now(),deadline:performance.now()+185000,step:0,collected:new Set(),switchState:[false,false,false],sequence:[],target:[2,0,1],viewX:0};
+  mission={...visuals,root,panel,title,hud,hudWasHidden,phase:'intro',start:performance.now(),deadline:performance.now()+185000,step:0,collected:new Set(),switchState:[false,false,false],sequence:[],target:[2,0,1],viewX:0};
   panel.append(node('strong','Contato de origem desconhecida'),node('p','Feixe de transporte ativado…'));
 }
 function questPanel(note=''){
@@ -92,7 +94,7 @@ function advance(){
 function finish(completed){
   const m=mission;if(!m)return;mission=null;m.root.remove();
   m.scene.traverse(o=>{o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(v=>v.dispose());else o.material?.dispose();});
-  state.prisonActive=false;state.paused=false;showResume(true);
+  state.prisonActive=false;state.paused=false;if(!m.hudWasHidden)m.hud?.classList.remove('hidden');showResume(true);
   showToast(completed?'Missão orbital concluída. Bem-vindo à fazenda!':'Missão encerrada. Sua fazenda continua intacta.','info');
 }
 export function cancelPrison(){dismissOffer();finish(false);}
