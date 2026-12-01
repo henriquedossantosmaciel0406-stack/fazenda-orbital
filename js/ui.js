@@ -488,7 +488,7 @@ async function openAdmin(){
     for(const player of players){
       body.append(row({title:player.nick,buttons:[['irrigate','Regar fazenda'],['cure','Curar cultivos'],...Object.entries(prankNames)].map(([command,label])=>({
         label,onClick:async()=>{
-          try{await requestRoomAdmin({player:player.id,command});showToast(label+' · enviado para '+player.nick,'good');}
+          try{const result=await requestRoomAdmin({player:player.id,command});showToast(result?.status==='started'?'Cutscene iniciada em '+player.nick:result?.status==='pending'?'Missão recebida; inicia quando '+player.nick+' voltar ao jogo.':result?.status==='released'?'Jogador libertado.':result?.status==='already-active'?'O jogador já está na prisão.':label+' · enviado para '+player.nick,'good');}
           catch(error){showToast(error.message,'bad');}
         }
       }))}));
