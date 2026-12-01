@@ -182,7 +182,7 @@ export function save(immediate = false) {
     objectiveIndex: state.objectiveIndex, objective: state.objective,
     stats: state.stats, achievements: state.achievements, settings: state.settings,
     islandUnlocked: state.islandUnlocked, islandVisited: state.islandVisited, visitors: state.visitors, pickups: state.pickups, nextPickupId: state.nextPickupId,
-    plots: state.plots.map(p => ({ id: p.id, x: p.x, z: p.z, crop: p.crop, progress: p.progress, water: p.water, sick: p.sick, lastCrop: p.lastCrop, mutation: p.mutation }))
+    plots: state.plots.map(p => ({ id: p.id, x: p.x, z: p.z, crop: p.crop, progress: p.progress, water: p.water, sick: p.sick, lastCrop: p.lastCrop, mutation: p.mutation, plantId: p.plantId || null, fireGrant: p.mutation==='dragonfire' ? p.fireGrant || null : null }))
   };
   queueSave(data, immediate);
   try { localStorage.setItem(saveKey, JSON.stringify(data)); } catch (e) { /* armazenamento cheio ou bloqueado */ }
