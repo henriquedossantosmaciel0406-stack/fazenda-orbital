@@ -149,8 +149,8 @@ module.exports=async function api(req,res,route,attempt=0){
       await issue(req,res,a,!!data.remember);return send(200,{...view(a),profile:req.archive?'archive':'main',recovery});
     }
     const {a,key}=await current(req,attempt>0);
-    if(route==='prank-ticket')return send(200,{ok:true,ticket:require('./pranks.cjs').issue(a,data)});
-    if(route==='prank-check')return send(200,{ok:true,prank:require('./pranks.cjs').verify(a,data.ticket)});
+    if(route==='prank-ticket'){const ticket=require('./pranks.cjs').issue(a,data);console.info('orbital-prank-issued',data.command);return send(200,{ok:true,ticket});}
+    if(route==='prank-check'){const prank=require('./pranks.cjs').verify(a,data.ticket);console.info('orbital-prank-verified',prank.command);return send(200,{ok:true,prank});}
     if(route==='admin')return send(200,{ok:true,...adminAction(a,data)});
     if(route==='save'){
       if(data.nick!==a.nick||(data.profile&&data.profile!==(req.archive?'archive':'main')))throw fail(409,'A conta mudou em outra aba. Reabra o jogo.');
