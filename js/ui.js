@@ -729,7 +729,11 @@ export function bindUI(cb) {
   $('mpBtn').addEventListener('click', e => { e.preventDefault(); initAudio(); onMultiplayerCb(); });
   $('logoutBtn').addEventListener('click', async e => {
     e.preventDefault();
-    if(hosted&&!visiting){await settle();const r=await api('logout',{});if(!r.ok){showToast(r.error,'bad');return;}}
+    if(state.mode==='play'){state.paused=true;save(true);}
+    if(hosted&&!visiting){
+      if(!await settle()){showToast('Não foi possível sincronizar. Progresso guardado neste navegador; tente sair novamente quando a conexão voltar.','bad');return;}
+      const r=await api('logout',{});if(!r.ok){showToast(r.error,'bad');return;}
+    }
     setRemember('',false);onLogoutCb();
   });
   $('settingsBtn').addEventListener('click', e => { e.preventDefault(); initAudio(); openSettings(); });
