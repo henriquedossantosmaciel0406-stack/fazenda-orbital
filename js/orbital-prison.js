@@ -13,10 +13,16 @@ function button(label,fn,secondary=false){
 }
 // O comando autenticado do Rick inicia a cutscene sem convite.
 export function offerPrison(){
-  if(mission||pendingUntil||performance.now()<nextOffer)return;
-  nextOffer=performance.now()+90000;
-  if(state.mode==='play')start();
-  else pendingUntil=performance.now()+30000;
+  if(mission)return {ok:true,status:'already-active'};
+  if(pendingUntil)return {ok:true,status:'pending'};
+  if(performance.now()<nextOffer)return {ok:false,error:'A missão está em recarga.'};
+  if(state.mode==='play'){
+    const started=start();
+    if(!started)return {ok:false,error:'Não foi possível iniciar a cena no navegador do amigo.'};
+    nextOffer=performance.now()+90000;return {ok:true,status:'started'};
+  }
+  pendingUntil=performance.now()+30000;
+  nextOffer=performance.now()+90000;return {ok:true,status:'pending'};
 }
 function mat(color,emissive=false){return new THREE.MeshStandardMaterial({color,roughness:.65,metalness:.2,...(emissive?{emissive:color,emissiveIntensity:.65}:{})});}
 function piece(parent,geometry,color,x,y,z,glow=false){
@@ -54,8 +60,8 @@ function makeScene(){
   return {scene,exterior,interior,ship,beam,door,exitLight,stations,cores,switches,glyphs,camera:new THREE.PerspectiveCamera(60,1,.1,150)};
 }
 function start(){
-  if(mission||state.mode!=='play')return;
-  let visuals;try{visuals=makeScene();}catch(error){console.warn('Prisão orbital indisponível:',error.name);showToast('Não foi possível abrir a missão orbital.','bad');return;}
+  if(mission||state.mode!=='play')return false;
+  let visuals;try{visuals=makeScene();}catch(error){console.warn('Prisão orbital indisponível:',error.name);showToast('Não foi possível abrir a missão orbital.','bad');return false;}
   save(true);closeModal(false);state.prisonActive=true;state.paused=true;
   const hud=document.getElementById('hud'),hudWasHidden=hud?.classList.contains('hidden');hud?.classList.add('hidden');
   if(document.pointerLockElement)document.exitPointerLock();
@@ -67,6 +73,7 @@ function start(){
   root.append(top,panel);document.body.append(root);
   mission={...visuals,root,panel,title,hud,hudWasHidden,phase:'intro',start:performance.now(),deadline:performance.now()+185000,step:0,collected:new Set(),switchState:[false,false,false],sequence:[],target:[2,0,1],viewX:0};
   panel.append(node('strong','Contato de origem desconhecida'),node('p','Feixe de transporte ativado…'));
+  return true;
 }
 function questPanel(note=''){
   const m=mission;if(!m)return;const p=m.panel;p.replaceChildren();
@@ -92,7 +99,7 @@ function finish(completed){
   state.prisonActive=false;state.paused=false;if(!m.hudWasHidden)m.hud?.classList.remove('hidden');showResume(true);
   showToast(completed?'Missão orbital concluída. Bem-vindo à fazenda!':'Missão encerrada. Sua fazenda continua intacta.','info');
 }
-export function cancelPrison(){pendingUntil=0;finish(false);}
+export function cancelPrison(){pendingUntil=0;finish(false);nextOffer=0;return {ok:true,status:'released'};}
 addEventListener('keydown',e=>{if(!mission)return;if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish(false);return;}if(!['Tab','Enter','Space'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();}else e.stopImmediatePropagation();},true);
 export function renderPrison(renderer,aspect){
   if(pendingUntil){if(performance.now()>pendingUntil)pendingUntil=0;else if(state.mode==='play'){pendingUntil=0;start();}}
