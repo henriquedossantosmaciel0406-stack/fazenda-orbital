@@ -71,9 +71,9 @@ export function triggerEvent(id) {
       const chance = 0.6 * (1 - mitigation());
       state.plots.forEach(p => { if (p.crop && Math.random() < chance) { p.sick = true; p.dirty = true; } });
     }
-    if (id === 'solar') flash('solar');
+    // Os arcos solares substituem os clarões de tela.
     showToast(def.text, bad ? 'bad' : 'good');
-    play(id === 'rain' ? 'rain' : GOOD.has(id) ? 'upgrade' : 'alert');
+    // A assinatura do evento controla o áudio de entrada.
   } else if (id === 'boom') {
     const eligible = CONFIG.cropOrder.filter(k => CONFIG.crops[k].level <= state.level && state.prestige.rank >= (CONFIG.crops[k].prestige || 0));
     const crop = eligible[Math.floor(Math.random() * eligible.length)];
@@ -96,7 +96,7 @@ export function triggerEvent(id) {
       const nearStruct = state.structures.some(s => Math.hypot(s.x - x, s.z - z) < 4);
       if (!onSoil && !nearStruct) break;
     }
-    showToast(def.text, 'event'); play('alert'); flash('meteor');
+    showToast(def.text, 'event');
     launchMeteor(x, z, () => bus.emit('meteorLanded', { x, z }));
   }
   bus.emit('eventStart', id);
@@ -146,7 +146,7 @@ export function updateEvents(dt) {
   weatherVisual.amount += (t.amount - weatherVisual.amount) * k;
   weatherVisual.light += (t.light - weatherVisual.light) * k;
   setRain(eventActive('tempest')?1.4:eventActive('rain')?1:0);
-  if (eventActive('solar')) { solarFlashTimer -= dt; if (solarFlashTimer <= 0) { flash('solar'); solarFlashTimer = 5 + Math.random() * 4; } }
+  // Tempestade solar usa arcos luminosos contínuos, sem flashes repetidos.
 
   // Aviso no HUD
   bannerTimer -= dt;
