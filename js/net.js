@@ -518,7 +518,7 @@ function setupTransportHandlers() {
     onPeer() {},
     onAdmin(action){
       if(action.prankTicket){void acceptPrank(action.prankTicket,action.from,action.castId);return;}
-      if(action.prank){playPrank(action.prank);return;}
+      if(action.prank)return; // somente bilhetes verificados
       if(action.assist==='irrigate'||action.assist==='cure'){
         for(const plot of state.plots)if(plot.crop){
           if(action.assist==='irrigate')plot.water=12;
@@ -611,7 +611,7 @@ function playPrank(command){
   if(!Object.hasOwn(prankNames,command))return;
   if(command==='prison')return offerPrison();
   if(command==='prisonRelease')return cancelPrison();
-  startPrank(command,scene,camera,state.plots);showToast('Rick enviou: '+prankNames[command],'info');return {ok:true,status:'started'};
+  return startPrank(command,scene,camera,state.plots);
 }
 async function acceptPrank(ticket,from,castId){
   if(!N.code||typeof ticket!=='string'||ticket.length>900)return;
@@ -627,7 +627,7 @@ async function acceptPrank(ticket,from,castId){
     if(N.code!==room||N.myId!==peer){prankResults.delete(ticket);return;}
     const d=result.prank;
     if(!result.ok&&(!result.status||result.status>=500||result.status===429)){prankResults.delete(ticket);return;}
-    if(result.ok&&d?.room===room&&d.peer===peer&&(room.startsWith('1')||['prison','prisonRelease'].includes(d.command))){
+    if(result.ok&&d?.room===room&&d.peer===peer&&Object.hasOwn(prankNames,d.command)){
       usedTickets.add(ticket);setTimeout(()=>usedTickets.delete(ticket),31000);
       entry.result=playPrank(d.command)||{ok:false,error:'Comando não reconhecido.'};
     }else entry.result={ok:false,error:result.error||'Autorização da missão inválida.'};
@@ -653,14 +653,12 @@ async function acceptDragonGrant(ticket,from,castId){
   if(N.remotes.has(from))sendTo(from,{t:'dragonAck',castId,count:entry.count,error:entry.error});
 }
 export async function requestRoomAdmin(action){
-  if((N.code?.startsWith('1')&&Object.hasOwn(prankNames,action.command))||['prison','prisonRelease'].includes(action.command)){
+  if(N.code&&Object.hasOwn(prankNames,action.command)){
     const target=N.remotes.get(action.player),room=N.code;
     if(!target)throw Error('Jogador saiu da sala.');
     const result=await api('prank-ticket',{room,peer:target.id,nick:target.nick,command:action.command});
     if(!result.ok)throw Error(result.error);
     if(N.code!==room||N.remotes.get(target.id)!==target)throw Error('Jogador saiu da sala.');
-    const prison=['prison','prisonRelease'].includes(action.command);
-    if(!prison){sendTo(target.id,{t:'prankTicket',ticket:result.ticket});return;}
     const castId=crypto.randomUUID();
     const response=new Promise(resolve=>prankCasts.set(castId,{peer:target.id,resolve}));
     const still=()=>prankCasts.has(castId)&&N.code===room&&N.remotes.has(target.id);
@@ -670,7 +668,7 @@ export async function requestRoomAdmin(action){
     // deduplicado pelo destinatário, portanto a cutscene não começa duas vezes.
     if(N.tr.admin)void N.tr.admin({player:target.id,command:action.command,ticket:result.ticket,castId}).catch(()=>{});
     for(const delay of [2000,5000,10000,18000])setTimeout(direct,delay);
-    setTimeout(()=>{const p=prankCasts.get(castId);if(p){prankCasts.delete(castId);p.resolve({ok:false,error:'O amigo não confirmou a missão. Atualizem o jogo e verifiquem a conexão.'});}},27000);
+    setTimeout(()=>{const p=prankCasts.get(castId);if(p){prankCasts.delete(castId);p.resolve({ok:false,error:'O amigo não confirmou a brincadeira. Atualizem o jogo e verifiquem a conexão.'});}},27000);
     const confirmed=await response;
     if(!confirmed.ok)throw Error(confirmed.error||'A missão não iniciou.');
     return confirmed;
