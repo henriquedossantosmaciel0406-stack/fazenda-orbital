@@ -180,6 +180,7 @@ function plantPlot(plot, cropKey, byDrone) {
   if (plot.mutation) { showToast('Mutacao! ' + CONFIG.crops[cropKey].name + ' ' + mutationName(plot.mutation) + ' crescendo', 'mission'); play('upgrade'); }
   else if (!byDrone) { play('plant'); showToast(CONFIG.crops[cropKey].name + ' plantado', 'info'); }
   bus.emit('plant', { crop: cropKey, byDrone });
+  if(!byDrone)save();
   return true;
 }
 
@@ -238,6 +239,7 @@ function harvestPlot(plot, byDrone) {
   if (!byDrone) { play(mut ? 'mission' : 'harvest'); showToast('Colheu ' + amount + ' ' + label, mut ? 'mission' : 'good'); }
   else if (camera.position.distanceTo(plot.group.position) < 25) play('harvest');
   bus.emit('harvest', { crop: key, amount, byDrone, mutation: mutKeyName });
+  if(!byDrone)save(mutKeyName==='dragonfire');
   return true;
 }
 
@@ -1137,7 +1139,7 @@ export function receiveDragonBreath(grant,ticket){
     p.mutation='dragonfire';p.fireGrant=ticket;p.dirty=true;
     burst(p.x,.65,p.z,0xff7829,8,.65,1.4);count++;
   }
-  if(count){save();play('harvest');showToast('Rick aplicou Brasa de dragão em '+count+' canteiro(s)!','good');}
+  if(count){save(true);play('harvest');showToast('Rick aplicou Brasa de dragão em '+count+' canteiro(s)!','good');}
   return count;
 }
 const breathButton=document.getElementById('dragonBreath');
@@ -1172,7 +1174,7 @@ async function castDragonBreath(){
     myPet.breathe(near.x,near.z);
     bus.emit('dragonfire',{x:near.x,z:near.z});
     breathReadyAt=performance.now()+12000;
-    save();play('harvest');showToast('Brasa de dragão · '+plots.length+' canteiro(s)','good');
+    save(true);play('harvest');showToast('Brasa de dragão · '+plots.length+' canteiro(s)','good');
   }finally{breathPending=false;}
 }
 function bindInteraction() {
