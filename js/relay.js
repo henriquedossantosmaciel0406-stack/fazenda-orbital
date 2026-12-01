@@ -16,8 +16,8 @@ export function setRelayAddress(value) {
   if(address.pathname==='/') address.pathname='/salas';
   localStorage.setItem(setting,address.href);
 }
-export function connectRelay(action, code, handlers) {
-  if(embedded==='/api/room')return connectHttpRoom(action,code,handlers);
+export function connectRelay(action, code, handlers,resume=null) {
+  if(embedded==='/api/room')return connectHttpRoom(action,code,handlers,resume);
   return new Promise((resolve, reject) => {
     const url = new URL(relayAddress(), location.href);
     url.protocol = ['https:','wss:'].includes(url.protocol) ? 'wss:' : 'ws:';
