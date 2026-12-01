@@ -583,7 +583,7 @@ export function openSettings() {
       const scare=el('div','setting');scare.append(el('span',null,'Susto do Vórtice Violeta'));
       const toggle=el('button',state.settings.vortexScare!==false?'active':'',state.settings.vortexScare!==false?'Ativado':'Desativado');toggle.type='button';toggle.setAttribute('aria-pressed',String(state.settings.vortexScare!==false));
       toggle.onclick=()=>{state.settings.vortexScare=state.settings.vortexScare===false;save();refreshModal();};scare.append(toggle);body.append(scare,el('p','hint','Susto 2D em pixel art com efeito sonoro no volume do jogo. O olho em pixel art permanece visível no céu.'));
-      const prank=el('div','setting');prank.append(el('span',null,'Brincadeiras dos amigos'));
+      const prank=el('div','setting');prank.append(el('span',null,'Brincadeiras visuais dos amigos'));
       const allow=el('button',state.settings.friendPranks!==false?'active':'',state.settings.friendPranks!==false?'Ativadas':'Desativadas');allow.type='button';allow.setAttribute('aria-pressed',String(state.settings.friendPranks!==false));allow.onclick=()=>{state.settings.friendPranks=state.settings.friendPranks===false;save();refreshModal();};prank.append(allow);body.append(prank);
       body.append(menuButton('Voltar', back, 'secondary'));
     }
