@@ -9,14 +9,14 @@ const primary=cloud?storage.primary:original;
 const backend=req=>req.archive?storage.archive:primary;
 const cookieName=archive=>archive?'orbital_vega':'orbital';
 const hasCookie=(req,name)=>(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='));
-async function primaryAccount(nick){
-  const saved=await primary.read(nick);
+async function primaryAccount(nick,fresh=false){
+  const saved=await primary.read(nick,fresh);
   if(saved||!cloud)return saved;
   const legacy=await original.read(nick);
   if(!legacy)return null;
   // Create-only copy. Concurrent imports must use the winning revision.
   try{await primary.write(legacy);return legacy;}
-  catch(error){if(!error.retryable)throw error;return primary.read(nick);}
+  catch(error){if(!error.retryable)throw error;return primary.read(nick,true);}
 }
 const derive = (pass,salt) => scrypt(pass,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024});
 const equal = (a,b) => a.length===b.length && crypto.timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -33,13 +33,13 @@ async function body(req){
   try{const d=JSON.parse(Buffer.concat(chunks));if(d&&typeof d==='object'&&!Array.isArray(d))return d;}catch{}
   throw fail(400,'Dados inválidos.');
 }
-async function current(req){
+async function current(req,fresh=false){
   const preferArchive=hasCookie(req,'orbital_profile')?.endsWith('=archive');
   req.archive=cloud && !!hasCookie(req,'orbital_vega') && (preferArchive||!hasCookie(req,'orbital'));
   const prefix=cookieName(req.archive)+'=';
   const raw=hasCookie(req,cookieName(req.archive));
   const cookie=raw?.slice(prefix.length).match(/^([A-Za-z0-9_-]{3,16})\.([0-9a-f]{64})$/);
-  const a=cookie&&(req.archive?await storage.archive.read(cookie[1]):await primaryAccount(cookie[1])),key=cookie&&hash(cookie[2]);
+  const a=cookie&&(req.archive?await storage.archive.read(cookie[1],fresh):await primaryAccount(cookie[1],fresh)),key=cookie&&hash(cookie[2]);
   if(!a||!a.sessions.some(s=>s.hash===key&&s.until>Date.now()))throw fail(401,'Entre novamente para sincronizar.');
   return {a,key};
 }
@@ -110,7 +110,7 @@ module.exports=async function api(req,res,route,attempt=0){
       if(route==='register'){
         if(nick.toLowerCase()==='rick')throw fail(409,'Este nome é reservado.');
         if(cloud&&await storage.archive.read(nick))throw fail(409,'Nick já cadastrado.');
-        a=await primaryAccount(nick);
+        a=await primaryAccount(nick,attempt>0);
         if(a){
           if(!await replay(a))throw fail(409,'Nick já cadastrado.');
           recovery=newRecovery(a.salt);
@@ -132,7 +132,7 @@ module.exports=async function api(req,res,route,attempt=0){
         let unavailable;
         for(const archive of sources){
           let candidate;
-          try{candidate=archive?await storage.archive.read(nick):await primaryAccount(nick);}
+          try{candidate=archive?await storage.archive.read(nick,attempt>0):await primaryAccount(nick,attempt>0);}
           catch(error){if(error.status&&error.status<500)throw error;unavailable=error;continue;}
           if(await tryAccount(candidate)){a=candidate;req.archive=archive;break;}
         }
@@ -148,7 +148,7 @@ module.exports=async function api(req,res,route,attempt=0){
       }
       await issue(req,res,a,!!data.remember);return send(200,{...view(a),profile:req.archive?'archive':'main',recovery});
     }
-    const {a,key}=await current(req);
+    const {a,key}=await current(req,attempt>0);
     if(route==='prank-ticket')return send(200,{ok:true,ticket:require('./pranks.cjs').issue(a,data)});
     if(route==='prank-check')return send(200,{ok:true,prank:require('./pranks.cjs').verify(a,data.ticket)});
     if(route==='admin')return send(200,{ok:true,...adminAction(a,data)});
