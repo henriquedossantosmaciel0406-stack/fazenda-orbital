@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {geo,mat} from './world.js';
 
-export const prankNames={saucer:'Abdução da vaca inflável',carrots:'Chuva de cenouras',mushrooms:'Brotos dançantes'};
+export const prankNames={saucer:'Abdução da vaca inflável',carrots:'Chuva de cenouras',mushrooms:'Brotos dançantes',prison:'Abduzir para prisão orbital',prisonRelease:'Libertar da prisão orbital'};
 let active=null;
 export function endPrank(){
   active?.group.removeFromParent();
@@ -24,7 +24,7 @@ function cow(parent){
   return g;
 }
 export function startPrank(kind,scene,camera,plots){
-  if(!Object.hasOwn(prankNames,kind))return;
+  if(!['saucer','carrots','mushrooms'].includes(kind))return;
   endPrank();
   const group=new THREE.Group();
   const front=camera.getWorldDirection(new THREE.Vector3());front.y=0;front.normalize();
