@@ -166,7 +166,7 @@ module.exports=async function api(req,res,route,attempt=0){
     }
     if(route==='logout'){a.sessions=a.sessions.filter(s=>s.hash!==key);await backend(req).write(a);cookie(req,res,'',0);return send(200,{ok:true});}
     throw fail(404,'Rota desconhecida.');
-  }catch(e){if(e.retryable&&attempt<2)return api(req,res,route,attempt+1);if(!e.status)console.error('Falha no serviço de contas:',e.code||e.name);send(e.status||500,{ok:false,error:e.status?e.message:'Falha ao acessar os dados do servidor.'});}
+  }catch(e){if(e.retryable&&attempt<3){await new Promise(resolve=>setTimeout(resolve,150*(2**attempt)+Math.random()*150));return api(req,res,route,attempt+1);}if(!e.status)console.error('Falha no serviço de contas:',e.code||e.name);send(e.status||500,{ok:false,error:e.status?e.message:'Falha ao acessar os dados do servidor.'});}
 };
 
 module.exports.current=current;
