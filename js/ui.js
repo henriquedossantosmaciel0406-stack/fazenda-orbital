@@ -567,7 +567,7 @@ export function openSettings() {
       }[state.settings.quality]));
       const scare=el('div','setting');scare.append(el('span',null,'Susto do Vórtice Violeta'));
       const toggle=el('button',state.settings.vortexScare!==false?'active':'',state.settings.vortexScare!==false?'Ativado':'Desativado');toggle.type='button';toggle.setAttribute('aria-pressed',String(state.settings.vortexScare!==false));
-      toggle.onclick=()=>{state.settings.vortexScare=state.settings.vortexScare===false;save();refreshModal();};scare.append(toggle);body.append(scare,el('p','hint','Susto breve em pixel art, sem flashes. O olho permanece visível no céu.'));
+      toggle.onclick=()=>{state.settings.vortexScare=state.settings.vortexScare===false;save();refreshModal();};scare.append(toggle);body.append(scare,el('p','hint','Susto 2D em pixel art com efeito sonoro no volume do jogo. O olho 3D permanece visível no céu.'));
       body.append(menuButton('Voltar', back, 'secondary'));
     }
   });
