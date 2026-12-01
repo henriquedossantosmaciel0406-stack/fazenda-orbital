@@ -1,4 +1,5 @@
 import {startPrank,tickPrank,endPrank,prankNames} from './farm-pranks.js';
+import {offerPrison,cancelPrison} from './orbital-prison.js';
 import {visiting,hosted,api} from './cloud.js';
 import {makeFarmer,animateFarmer,companion,PETS} from './actors.js';
 import {canModel} from './watering-can.js';
@@ -569,7 +570,7 @@ export async function joinRoom(code) {
 
 export function leave(silent) {
   if (N.mode === 'solo') return;
-  endPrank();usedTickets.clear();
+  endPrank();cancelPrison();usedTickets.clear();
   N.admission?.reject(new Error('Conexão encerrada antes de entrar na sala.'));
   try { send({ t: 'bye', id: N.myId }); } catch (e) { /* ignora */ }
   N.mode = 'solo';
@@ -586,15 +587,17 @@ const usedTickets=new Set();
 let checkingTicket=false;
 function playPrank(command){
   if(!Object.hasOwn(prankNames,command))return;
+  if(command==='prison'){offerPrison();return;}
+  if(command==='prisonRelease'){cancelPrison();return;}
   startPrank(command,scene,camera,state.plots);showToast('Rick enviou: '+prankNames[command],'info');
 }
 async function acceptPrank(ticket){
-  if(checkingTicket||!N.code?.startsWith('1')||typeof ticket!=='string'||ticket.length>900||usedTickets.has(ticket))return;
+  if(checkingTicket||!N.code||typeof ticket!=='string'||ticket.length>900||usedTickets.has(ticket))return;
   checkingTicket=true;
   try{
     const result=await api('prank-check',{ticket});
     const d=result.prank;
-    if(result.ok&&d.room===N.code&&d.peer===N.myId){
+    if(result.ok&&d?.room===N.code&&d.peer===N.myId&&(N.code.startsWith('1')||['prison','prisonRelease'].includes(d.command))){
       usedTickets.add(ticket);setTimeout(()=>usedTickets.delete(ticket),31000);
       playPrank(d.command);
     }
@@ -613,7 +616,7 @@ async function acceptDragonGrant(ticket,from,castId){
   }
 }
 export async function requestRoomAdmin(action){
-  if(N.code?.startsWith('1')&&Object.hasOwn(prankNames,action.command)){
+  if((N.code?.startsWith('1')&&Object.hasOwn(prankNames,action.command))||['prison','prisonRelease'].includes(action.command)){
     const target=N.remotes.get(action.player),room=N.code;
     if(!target)throw Error('Jogador saiu da sala.');
     const result=await api('prank-ticket',{room,peer:target.id,nick:target.nick,command:action.command});
