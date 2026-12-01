@@ -17,7 +17,7 @@ import { CONFIG } from './config.js';
 import { geo, mat, glow, makeLabel, createStructureModel, applyStructureLevel, animateStructure } from './world.js';
 import { addOutline } from './toon.js';
 import { vcMat } from './optimize.js';
-import { plotGeometry, cropGeometry, treeGeometry } from './game.js';
+import { plotGeometry, cropGeometry, treeGeometry, receiveDragonBreath } from './game.js';
 import { showToast, openModal, closeModal, el, row, setNetChip } from './ui.js';
 import { play } from './audio.js';
 import { applyWorldCommand, restoreEventVisuals } from './events.js';
@@ -265,7 +265,7 @@ function makeSnapshot() {
   for (const q of state.plots) {
     if (!q.available) continue;
     const growT = q.crop ? CONFIG.crops[q.crop].growTime : 1;
-    p.push([q.id, q.crop || 0, q.crop ? +Math.min(1, q.progress / growT).toFixed(2) : 0, q.mutation || 0, q.sick ? 1 : 0, q.x, q.z, q.kind === 'tower' ? 1 : q.kind === 'island' ? 2 : 0]);
+    p.push([q.id, q.crop || 0, q.crop ? +Math.min(1, q.progress / growT).toFixed(2) : 0, q.mutation || 0, q.sick ? 1 : 0, q.x, q.z, q.kind === 'tower' ? 1 : q.kind === 'island' ? 2 : 0, q.crop ? q.plantId || null : null]);
   }
   const t = state.trees.map(x => [x.type, x.x, x.z, +Math.min(1, x.progress / CONFIG.trees[x.type].growTime).toFixed(2), x.fruits]);
   const s = state.structures.map(x => [x.type, x.x, x.z, x.level]);
@@ -313,6 +313,7 @@ function handle(fromId, m) {
   if (m.to) { // mensagem direta (presentes): o host entrega apenas ao destinatario
     if (m.to !== N.myId) { if (N.mode === 'host' && fromId) N.tr.sendTo(m.to, m); return; }
     if(m.t==='prankTicket'){void acceptPrank(m.ticket);return;}
+    if(m.t==='dragonGrant'){void acceptDragonGrant(m.ticket);return;}
     if (m.t === 'gift') receiveGift(m); else if (m.t === 'giftok' || m.t === 'giftno') giftResult(m);
     return;
   }
@@ -339,7 +340,10 @@ function handle(fromId, m) {
   if (!r) return;
   if(m.t==='dragonfire'){
     if(r.nick?.toLowerCase()==='rick'&&Number.isFinite(m.x)&&Number.isFinite(m.z)){
-      const off=SLOT_OFFSET[r.slot];r.pet.breathe(m.x+off.x,m.z+off.z);
+      const target=m.farm===N.myId?null:m.farm?N.remotes.get(m.farm):r;
+      if(m.farm&&m.farm!==N.myId&&!target)return;
+      const off=target?SLOT_OFFSET[target.slot]:{x:0,z:0};
+      r.pet.breathe(m.x+off.x,m.z+off.z);
     }
     return;
   }
@@ -595,6 +599,17 @@ async function acceptPrank(ticket){
     }
   }finally{checkingTicket=false;}
 }
+const dragonTickets=new Set();
+async function acceptDragonGrant(ticket){
+  if(!N.code||typeof ticket!=='string'||ticket.length>8192||dragonTickets.has(ticket))return;
+  dragonTickets.add(ticket);setTimeout(()=>dragonTickets.delete(ticket),31000);
+  const room=N.code,peer=N.myId;
+  const result=await api('prank-check',{ticket});
+  const d=result.prank;
+  if(result.ok&&d?.command==='dragonfire'&&d.room===room&&d.peer===peer&&N.code===room&&N.myId===peer){
+    if(receiveDragonBreath(d,ticket))sendFarm();
+  }
+}
 export async function requestRoomAdmin(action){
   if(N.code?.startsWith('1')&&Object.hasOwn(prankNames,action.command)){
     const target=N.remotes.get(action.player),room=N.code;
@@ -738,6 +753,23 @@ export function initNet(sceneRef, cameraRef, getNick, worldRef) {
       return true;
     }
     return false;
+  };
+  world.dragonBreathTarget=(x,z)=>{
+    for(const r of N.remotes.values()){
+      const off=SLOT_OFFSET[r.slot],px=x-off.x,pz=z-off.z;
+      if(!onParcel(px,pz,r.farm.island.visible))continue;
+      const rows=(r.snap?.p||[]).filter(p=>p[1]&&p[3]!=='dragonfire'&&typeof p[8]==='string'&&Math.hypot(p[5]-px,p[6]-pz)<=6).sort((a,b)=>Math.hypot(a[5]-px,a[6]-pz)-Math.hypot(b[5]-px,b[6]-pz)).slice(0,32);
+      if(!rows.length)return null;
+      return {id:r.id,nick:r.nick,room:N.code,x:rows[0][5]+off.x,z:rows[0][6]+off.z,localX:rows[0][5],localZ:rows[0][6],plots:rows.map(p=>[p[0],p[1],p[8]])};
+    }
+    return null;
+  };
+  world.sendDragonBreath=async target=>{
+    if(!N.tr||N.code!==target.room||!N.remotes.has(target.id))return {ok:false,error:'Amigo desconectado.'};
+    const result=await api('prank-ticket',{room:target.room,peer:target.id,nick:target.nick,command:'dragonfire',plots:target.plots});
+    if(!result.ok)return result;
+    if(!N.tr||N.code!==target.room||!N.remotes.has(target.id))return {ok:false,error:'Amigo desconectado.'};
+    sendTo(target.id,{t:'dragonGrant',ticket:result.ticket});return {ok:true};
   };
   bus.on('dragonfire',data=>{if(N.tr){send({t:'dragonfire',id:N.myId,...data});sendFarm();}});
   bus.on('irrigate', data => { if (N.tr) send({t:'spray',id:N.myId,...data}); });
