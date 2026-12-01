@@ -13,10 +13,10 @@ export async function api(route,data){
     if(route==='register'||route==='recover')data={...data,requestKey:crypto.randomUUID()};
     const opts=data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)};
     // Navegadores podem continuar envios pequenos quando a página é fechada.
-    if(route==='save'&&opts.body&&new TextEncoder().encode(opts.body).length<=60*1024)opts.keepalive=true;
-    const res=await serviceRequest(route,opts,{replay:['session','save','login','register','recover'].includes(route)});
+    if(route==='save'&&document.hidden&&opts.body&&new TextEncoder().encode(opts.body).length<=60*1024)opts.keepalive=true;
+    const res=await serviceRequest(route,opts,{replay:['session','save','login','register','recover'].includes(route),...(route==='save'?{timeout:25000,singleHttpFailure:true}:{})});
     return {...await res.json(),status:res.status};
-  }catch{return {ok:false,error:'Servidor indisponível. Verifique a conexão e tente de novo.'};}
+  }catch{return {ok:false,error:'Sem resposta do servidor.',code:'NETWORK'};}
 }
 function message(text){const el=document.getElementById('syncStatus');if(el){el.textContent=text;el.hidden=!text;}}
 const makeEntry=save=>({id:crypto.randomUUID(),save:JSON.parse(JSON.stringify(save))});
@@ -24,7 +24,7 @@ let sending=null,failures=0,lastSuccess=0;
 function journal(){
   const latest=queued||sending;
   try{
-    if(latest)localStorage.setItem(pendingKey(),JSON.stringify({revision,id:latest.id,save:latest.save,sending:sending?.id}));
+    if(latest)localStorage.setItem(pendingKey(),JSON.stringify({revision,id:latest.id,save:latest.save,sending:sending?.id,inFlight:sending}));
     else localStorage.removeItem(pendingKey());
   }catch{}
 }
@@ -35,7 +35,12 @@ export function enterCloud(result,key){
   const acknowledged=pending&&pending.revision+1===revision&&result.lastSaveId&&result.lastSaveId===pending.sending;
   if(pending&&(pending.revision===revision||(acknowledged&&pending.id!==result.lastSaveId))){
     queued={id:pending.id||crypto.randomUUID(),save:pending.save};
-    if(queued.save===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(queued.save));
+    if(pending.revision===revision&&pending.inFlight?.id===pending.sending){
+      sending=pending.inFlight;
+      if(sending.id===queued.id)queued=null;
+    }
+    const restored=queued||sending;
+    if(restored.save===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(restored.save));
     flush();
   }else{
     if(result.save)localStorage.setItem(key,JSON.stringify(result.save));
@@ -78,9 +83,11 @@ export async function flush(){
     }else{
       // Versões anteriores do servidor retornavam 409 para colisões temporárias do Blob.
       const transient=r.status===409&&r.error==='A conta mudou em outro aparelho. Tente de novo.';
-      blocked=(r.status===409&&!transient)||r.status===401;
-      message(blocked?r.error:'Progresso salvo neste dispositivo. Tentando sincronizar automaticamente…');
-      if(!blocked)retry=setTimeout(flush,Math.min(30000,1500*2**Math.min(++failures,5))+Math.random()*750);
+      blocked=(r.status===409&&!transient)||[400,401,403,413,415].includes(r.status);
+      const detail=r.code||r.status||'NETWORK';
+      message(blocked?(r.error+' Progresso local preservado.'):('Salvo neste aparelho. Sincronização pendente ('+detail+').'));
+      console.warn('Sincronização do jogo:',detail);
+      if(!blocked)retry=setTimeout(flush,Math.min(60000,3000*2**Math.min(++failures,5))+Math.random()*750);
     }
     return r.ok;
   })();
