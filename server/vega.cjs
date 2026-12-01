@@ -6,7 +6,27 @@ const options={access:'private',addRandomSuffix:false};
 const objectKey=(prefix,nick)=>prefix+'/v1/players/'+hash(nick.toLowerCase())+'.json';
 const collision=()=>Object.assign(fail(503,'Armazenamento ocupado. O progresso será sincronizado novamente.'),{retryable:true});
 
-async function fetchObject(path){
+// A cópia condicional é usada somente se a leitura normal não permitir gravar.
+// Um caminho inédito não possui uma versão anterior no CDN. O ifMatch da cópia
+// vincula o conteúdo lido ao ETag do arquivo ORIGINAL, preservando o CAS.
+async function freshObject(path){
+  const {head,copy,del,BlobNotFoundError,BlobPreconditionFailedError}=await import('@vercel/blob');
+  let meta;
+  try{meta=await head(path);}catch(e){if(e instanceof BlobNotFoundError)return null;throw e;}
+  if(!meta?.etag)throw fail(503,'Não foi possível conferir a versão do progresso.');
+  const temporary='orbital/internal/read/'+randomUUID()+'.json';
+  let copied=false;
+  try{
+    await copy(path,temporary,{...options,allowOverwrite:false,ifMatch:meta.etag,cacheControlMaxAge:60});copied=true;
+    const value=await fetchObject(temporary);
+    if(!value)throw fail(503,'Não foi possível ler a versão atual do progresso.');
+    value[etag]=meta.etag;
+    return value;
+  }catch(e){if(e instanceof BlobPreconditionFailedError)throw collision();throw e;}
+  finally{if(copied)try{await del(temporary);}catch(e){console.warn('orbital-temporary-cleanup-failed',e.name);}}
+}
+async function fetchObject(path,fresh=false){
+  if(fresh)return freshObject(path);
   const {get,BlobNotFoundError}=await import('@vercel/blob');
   let result;
   try{result=await get(path,{access:'private',useCache:false});}
@@ -32,7 +52,7 @@ async function putObject(path,value){
 }
 function accountsAt(prefix){
   return {
-    read:nick=>fetchObject(objectKey(prefix,nick)),
+    read:(nick,fresh=false)=>fetchObject(objectKey(prefix,nick),fresh),
     async write(account){
       account.stamp=randomUUID();
       await putObject(objectKey(prefix,account.nick),account);
@@ -42,7 +62,7 @@ function accountsAt(prefix){
 async function limit(address){
   const path='vega/v1/rate/'+hash(address)+'.json';
   for(let i=0;i<4;i++){
-    const record=await fetchObject(path)||{until:0,count:0};
+    const record=await fetchObject(path,i>0)||{until:0,count:0};
     if(Date.now()>=record.until){record.count=0;record.until=Date.now()+600000;}
     if(++record.count>60)throw fail(429,'Muitas tentativas. Aguarde alguns minutos.');
     try{await putObject(path,record);return;}
@@ -54,13 +74,13 @@ module.exports={archive:accountsAt('vega'),primary:accountsAt('orbital'),limit};
 
 async function verifyStorage(){
   const {del}=await import('@vercel/blob');
-  const path='vega/checks/'+randomUUID()+'.json', sample={version:1};
+  const path='vega/checks/'+randomUUID()+'.json', sample={version:1,padding:'orbital-test'.repeat(4096)};
   await putObject(path,sample);
   try{
-    const saved=await fetchObject(path);
+    const saved=await fetchObject(path,true);
     if(saved?.version!==1)throw Error('Falha na leitura de Vega.');
     saved.version=2;await putObject(path,saved);
-    if((await fetchObject(path))?.version!==2)throw Error('Falha na atualização de Vega.');
+    if((await fetchObject(path,true))?.version!==2)throw Error('Falha na atualização de Vega.');
     try{await putObject(path,sample);}
     catch(error){if(error.retryable)return;throw error;}
     throw Error('Vega aceitou uma gravação desatualizada.');
