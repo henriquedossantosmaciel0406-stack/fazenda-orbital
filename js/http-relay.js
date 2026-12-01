@@ -42,7 +42,7 @@ export async function connectHttpRoom(op,code,handlers,resume=null){
       if(alone)return;
       if(motion.send(m))return;
     }
-    if(motion.sendRoom(packet))return;
+    if(m.t!=='rehello'&&!m.resync&&motion.sendRoom(packet))return;
     if(['pos','sync','farm'].includes(m.t)){
       const i=queue.findIndex(p=>p.to===packet.to&&p.except===packet.except&&p.msg.t===m.t&&p.msg.id===m.id);
       if(i!==-1)queue.splice(i,1);
