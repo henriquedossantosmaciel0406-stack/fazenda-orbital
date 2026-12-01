@@ -29,7 +29,7 @@ export const HOTBAR_PAGES = Math.ceil(HOTBAR.length / CONFIG.hotbarPageSize);
 const emptyCounts = () => Object.fromEntries(CONFIG.cropOrder.map(k => [k, 0]));
 const emptyProducts = () => Object.fromEntries(Object.keys(CONFIG.products).map(k => [k, 0]));
 const emptyTrees = () => Object.fromEntries(CONFIG.treeOrder.map(k => [k, 0]));
-const defaultSettings = () => ({ volume: 0.7, music: 0.5, quality: 'media', mouseSens: 1, zoomSens: 1, vortexScare: true });
+const defaultSettings = () => ({ volume: 0.7, music: 0.5, quality: 'media', mouseSens: 1, zoomSens: 1, vortexScare: true, friendPranks: true });
 const defaultStats = () => ({ harvested: 0, earned: 0, built: 0, days: 1, contracts: 0, research: 0, island: 0, sold: 0, play: 0, mutations: 0, fruits: 0 });
 
 export const state = {
