@@ -5,7 +5,11 @@ for(const file of ['js/orbital-prison.js','js/vortex-eye.js','js/main.js','js/ne
   const check=spawnSync(process.execPath,['--input-type=module','--check'],{input:fs.readFileSync(path.join(__dirname,file),'utf8'),encoding:'utf8'});
   if(check.status!==0)throw Error('Falha de sintaxe: '+file+'\n'+(check.stderr||check.error));
 }
-console.info('Missão orbital e efeitos do vórtice: sintaxe verificada.');
+for(const file of ['server/http-rooms.cjs','server/pranks.cjs','server/accounts.cjs','server/vega.cjs']){
+  const check=spawnSync(process.execPath,['--check',path.join(__dirname,file)],{encoding:'utf8'});
+  if(check.status!==0)throw Error('Falha de sintaxe: '+file+'\n'+(check.stderr||check.error));
+}
+console.info('Missão orbital, dragão e reconexão: sintaxe do cliente e servidor verificada.');
 if(process.env.VERCEL_ENV==='production'&&(!(process.env.UPSTASH_REDIS_REST_URL||process.env.KV_REST_API_URL)||!(process.env.UPSTASH_REDIS_REST_TOKEN||process.env.KV_REST_API_TOKEN))){
   throw new Error('Conecte o Upstash Redis ao ambiente Production antes de publicar o jogo.');
 }
