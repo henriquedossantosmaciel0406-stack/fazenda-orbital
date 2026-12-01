@@ -484,7 +484,7 @@ async function openAdmin(){
     body.append(section('Fazendas na sala'));
     const players=netInfo().remotes;
     if(!players.length)body.append(el('p','hint','Entre em uma sala com outro jogador para ajudar a fazenda dele.'));
-    if(players.length)body.append(el('p','hint','Escolha um amigo. A prisão orbital é uma missão opcional com cutscene e três desafios; Libertar encerra a missão.'));
+    if(players.length)body.append(el('p','hint','Escolha um amigo. A abdução começa imediatamente, com cutscene e três desafios. Libertar encerra a missão.'));
     for(const player of players){
       body.append(row({title:player.nick,buttons:[['irrigate','Regar fazenda'],['cure','Curar cultivos'],...Object.entries(prankNames)].map(([command,label])=>({
         label,onClick:async()=>{
