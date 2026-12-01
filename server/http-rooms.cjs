@@ -24,7 +24,7 @@ local function post(peer,from,data)
     redis.call('EXPIRE',inbox(peer),180);m.renewInbox=now+60000
   end
 end
-if room and (now-room.members[room.host].seen>90000) then erase();room=nil end
+if room and (not room.members[room.host] or now-room.members[room.host].seen>90000) then erase();room=nil end
 if op=='host' then
   if room then return {409,'Código em uso. Crie outra sala.'} end
   room={host=id,members={}}
