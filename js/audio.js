@@ -88,6 +88,20 @@ const SOUNDS = {
   event_urgent:()=>{tone(660,0,.12,'sine',.08);tone(880,.17,.22,'sine',.08);},
   event_merchant:()=>{[294,440,587,440].forEach((f,i)=>tone(f,i*.13,.34,'triangle',.07));},
   event_meteor:()=>{tone(210,0,.9,'triangle',.08,58);noise(.16,.8,400,.07,.8);},
+  prank_saucer:()=>{[330,440,660].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_parade:()=>{[494,659,784].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_train:()=>{[294,392,494].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_moon:()=>{[262,523,784].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_portal:()=>{[440,587,880].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_carrots:()=>{[523,784,988].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_mushrooms:()=>{[392,494,587].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_balloon:()=>{[660,880,1047].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_jelly:()=>{[294,440,587].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_disco:()=>{[392,523,784].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_confetti:()=>{[523,659,1047].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_snow:()=>{[784,988,1175].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_bubbles:()=>{[440,660,990].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
+  prank_orchestra:()=>{[330,494,659].forEach((f,j)=>tone(f,j*.13,.28,'triangle',.07));},
   click:   () => tone(900, 0, 0.04, 'square', 0.06)
 };
 
