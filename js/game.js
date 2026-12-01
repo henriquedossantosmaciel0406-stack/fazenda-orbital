@@ -1293,10 +1293,10 @@ function updateDayNight(dt) {
   const sunset=1-THREE.MathUtils.smoothstep(Math.abs(elevation),0,.42);
   world.sun.color.copy(moonlight).lerp(daylight,daylightMix).lerp(twilight,sunset*.83);
   world.hemi.color.copy(nightFill).lerp(skyFill,daylightMix);
-  world.sun.intensity = (0.4 + day * 2) * wv.light;
+  world.sun.intensity = (0.38 + day * 2.16) * wv.light;
   world.sun.position.set(c.x + Math.cos(ang) * 40, 25 + day * 25, c.z + Math.sin(ang) * 40);
   world.sun.target.position.set(c.x, 0, c.z); world.sun.target.updateMatrixWorld();
-  world.hemi.intensity = 0.4 + 0.7 * day;
+  world.hemi.intensity = 0.44 + 0.65 * day;
   scene.background.lerpColors(NIGHT, DAYC, day);
   if (wv.amount > 0.01) scene.background.lerp(bgTmp.copy(wv.color).multiplyScalar(0.4 + 0.6 * day), wv.amount);
   scene.fog.color.copy(scene.background);
