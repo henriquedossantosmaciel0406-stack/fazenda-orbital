@@ -8,16 +8,24 @@ function sign(payload){
 }
 function issue(a,d){
   if(a.nick.toLowerCase()!=='rick')throw fail(403,'Comando exclusivo de Rick.');
-  if(!allowed.has(d.command)||!/^1[A-Z0-9]{5}$/.test(d.room)||!/^[-\w]{1,80}$/.test(d.peer||'')||!/^[-\w]{3,16}$/.test(d.nick||''))throw fail(400,'Destino inválido.');
-  const payload=Buffer.from(JSON.stringify({room:d.room,peer:d.peer,nick:d.nick.toLowerCase(),command:d.command,id:randomUUID(),expires:Date.now()+30000})).toString('base64url');
+  const fire=d.command==='dragonfire';
+  if((!fire&&!allowed.has(d.command))||!(fire?/^[A-Z0-9]{6}$/:/^1[A-Z0-9]{5}$/).test(d.room)||!/^[-\w]{1,80}$/.test(d.peer||'')||!/^[-\w]{3,16}$/.test(d.nick||''))throw fail(400,'Destino inválido.');
+  if(fire&&(!Array.isArray(d.plots)||d.plots.length<1||d.plots.length>32||!d.plots.every(p=>Array.isArray(p)&&p.length===3&&typeof p[0]==='string'&&p[0].length<=80&&typeof p[1]==='string'&&p[1].length<=40&&/^[a-f0-9-]{36}$/.test(p[2]))))throw fail(400,'Cultivos inválidos.');
+  const payload=Buffer.from(JSON.stringify({room:d.room,peer:d.peer,nick:d.nick.toLowerCase(),command:d.command,id:randomUUID(),expires:Date.now()+30000,...(d.command==='dragonfire'?{plots:d.plots}:{})})).toString('base64url');
   return payload+'.'+sign(payload);
 }
-function verify(a,ticket){
-  if(typeof ticket!=='string'||ticket.length>900)throw fail(400,'Bilhete inválido.');
+function verify(a,ticket,stored=false){
+  if(typeof ticket!=='string'||ticket.length>8192)throw fail(400,'Bilhete inválido.');
   const parts=ticket.split('.');
   if(parts.length!==2||!/^[-\w]{43}$/.test(parts[1])||!timingSafeEqual(Buffer.from(parts[1]),Buffer.from(sign(parts[0]))))throw fail(403,'Bilhete inválido.');
   const d=JSON.parse(Buffer.from(parts[0],'base64url').toString());
-  if(d.expires<=Date.now()||d.nick!==a.nick.toLowerCase())throw fail(403,'Brincadeira expirada ou endereçada a outro jogador.');
+  if((!stored&&d.expires<=Date.now())||d.nick!==a.nick.toLowerCase())throw fail(403,'Brincadeira expirada ou endereçada a outro jogador.');
   return d;
 }
-module.exports={allowed,issue,verify};
+function validFire(nick,p){
+  try{
+    const d=verify({nick},p.fireGrant,true);
+    return d.command==='dragonfire'&&d.plots.some(([id,crop,plantId])=>id===p.id&&crop===p.crop&&plantId===p.plantId);
+  }catch{return false;}
+}
+module.exports={allowed,issue,verify,validFire};
