@@ -35,7 +35,7 @@ export function enterCloud(result,key){
   const acknowledged=pending&&pending.revision+1===revision&&result.lastSaveId&&result.lastSaveId===pending.sending;
   if(pending&&(pending.revision===revision||(acknowledged&&pending.id!==result.lastSaveId))){
     queued={id:pending.id||crypto.randomUUID(),save:pending.save};
-    if(pending.revision===revision&&pending.inFlight?.id===pending.sending){
+    if(pending.revision===revision&&pending.inFlight&&pending.inFlight.id===pending.sending){
       sending=pending.inFlight;
       if(sending.id===queued.id)queued=null;
     }
