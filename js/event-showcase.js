@@ -123,13 +123,13 @@ export function updateEventShowcase(dt,renderer){
     uniforms.uPixel.value=renderer.domElement.height*.9;uniforms.uOpacity.value+=((reduced.matches?.25:.75)-uniforms.uOpacity.value)*Math.min(1,dt*2);
   }else{uniforms.uOpacity.value*=Math.max(0,1-dt*2);field.visible=uniforms.uOpacity.value>.005;activeId=null;}
   const marketEvent=instant?.id==='urgent'?'urgent':boom?'boom':merchant?'merchant':null;
-  beacon.visible=!!marketEvent;
+  beacon.visible=false; // assinaturas individuais substituem o marcador genérico
   if(marketEvent){
     const p=profiles[marketEvent];locate(marketEvent);beacon.position.copy(center);
     beacon.userData.tip.position.y=4.2+.27*Math.sin(clock*1.7);beacon.userData.tip.rotation.y=clock*.5;beacon.userData.tip.material.color.setHex(p.color);
     beaconRings.forEach((r,i)=>{r.material.color.setHex(p.color);r.material.opacity=.22+.17*Math.sin(clock*1.3+i*.9);r.scale.setScalar(1+.04*Math.sin(clock*1.1+i));});
   }
-  sky.visible=climate==='solar'||climate==='solstice';
+  sky.visible=false; // o solstício e a tempestade solar têm modelos independentes
   if(sky.visible){
     skyPos.set(cam.position.x+100,cam.position.y+65,cam.position.z-124);sky.position.copy(skyPos);
     const c=climate==='solar'?0xff826c:0xffc668;sky.userData.disk.material.color.setHex(c);
