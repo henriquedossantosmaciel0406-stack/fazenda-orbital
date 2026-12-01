@@ -218,8 +218,9 @@ export function updateSignatureScenes(dt){
 }
 // Pequeno take cinematográfico independente: não mexe na câmera, HUD,
 // controles ou sincronização do jogador. Sombras não são recalculadas.
-export function renderSignatureShot(renderer){
+export function renderSignatureShot(renderer,frameMs=16){
   if(!cinema||!scene)return;
+  if(frameMs>29||state.settings.quality==='baixa'){endShot();return;}
   const a=assets.get(cinema.id);if(!a)return;
   const t=(performance.now()-cinema.start)/1000,angle=.45+t*.34;
   target.copy(a.g.position);target.y+=a.alt;
