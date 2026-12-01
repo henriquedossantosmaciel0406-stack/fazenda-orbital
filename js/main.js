@@ -10,7 +10,7 @@ import {PETS} from './actors.js';
 import { initGame, updateGame } from './game.js';
 import { state, load, save, setSaveKey } from './state.js';
 import { saveKeyFor } from './accounts.js';
-import { initNet, updateNet, openMultiplayer } from './net.js';
+import { initNet, updateNet, openMultiplayer, lastRoom } from './net.js';
 import { bindUI, updateHUD, selectSlot, showMainMenu, setLockHandler, icon, showToast, showLogin, setAccountName, isModalOpen } from './ui.js';
 import { applyVolumes } from './audio.js';
 import { mergeGroupStatic } from './optimize.js';
@@ -126,6 +126,7 @@ bindUI({
 document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dataset.icon); });
 showMainMenu(hasSave);
 setAccountName(session.nick);
+const previousRoom=lastRoom();if(previousRoom){const mp=document.getElementById('mpBtn');if(mp)mp.textContent='Multiplayer · Reconectar '+previousRoom.code;}
 addEventListener('keydown', e => { if (e.code === 'KeyH' && state.mode === 'play' && !isModalOpen()) document.getElementById('keyHelp').classList.toggle('gone'); });
 selectSlot(state.selectedSlot || 0);
 updateHUD();
