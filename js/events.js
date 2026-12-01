@@ -11,17 +11,17 @@ import { createUrgent } from './contracts.js';
 export const weatherVisual = { color: new THREE.Color(0x000000), amount: 0, light: 1 };
 const TARGETS = {
   frostfront:{color:new THREE.Color(0xa8dce9),amount:.38,light:.94},
-  vortex:{color:new THREE.Color(0x7768a7),amount:.48,light:.73},
+  vortex:{color:new THREE.Color(0x49316d),amount:.62,light:.73},
   lenticular:{color:new THREE.Color(0xf1b798),amount:.28,light:1.07},
   pollen: {color:new THREE.Color(0xFDD98D),amount:.26,light:1.04},
   dew: {color:new THREE.Color(0xABCFE0),amount:.36,light:.88},
   solstice: {color:new THREE.Color(0xFFC476),amount:.33,light:1.13},
-  tempest: {color:new THREE.Color(0x394866),amount:0.74,light:0.39},
+  tempest: {color:new THREE.Color(0x33415c),amount:0.80,light:0.39},
   aurora: {color:new THREE.Color(0x69CBBC),amount:0.32,light:1.08},
   none:    { color: new THREE.Color(0x000000), amount: 0,    light: 1 },
   rain:    { color: new THREE.Color(0x5F7A99), amount: 0.55, light: 0.6 },
   drought: { color: new THREE.Color(0xE8B96A), amount: 0.35, light: 1.15 },
-  solar:   { color: new THREE.Color(0xB06BFF), amount: 0.4,  light: 0.9 },
+  solar:   { color: new THREE.Color(0xB86B90), amount: 0.46,  light: 0.9 },
   pest:    { color: new THREE.Color(0x6B8F3A), amount: 0.25, light: 0.85 },
   rainbow: { color: new THREE.Color(0xFFC4EE), amount: 0.14, light: 1.1 },
   festival:{ color: new THREE.Color(0xFFD98A), amount: 0.16, light: 1.1 }
