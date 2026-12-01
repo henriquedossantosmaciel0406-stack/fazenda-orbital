@@ -174,12 +174,13 @@ function plantPlot(plot, cropKey, byDrone) {
   state.seeds[cropKey]--;
   const rotated=plot.lastCrop&&plot.lastCrop!==cropKey&&perk('rotation');
   plot.crop = cropKey; plot.progress = 0; plot.water = rotated?4:0; plot.sick = false; plot.lastCrop = cropKey; plot.dirty = true;
-  plot.mutation = rollMutation();
+  plot.mutation = rollMutation(); plot.plantId=crypto.randomUUID(); plot.fireGrant=null;
   addXp(byDrone ? 2 : 4 + CONFIG.crops[cropKey].level);
   burst(plot.x, 0.7, plot.z, plot.mutation ? CONFIG.mutations[plot.mutation].color : CONFIG.crops[cropKey].color, plot.mutation ? 24 : 10, 1.5, 2);
   if (plot.mutation) { showToast('Mutacao! ' + CONFIG.crops[cropKey].name + ' ' + mutationName(plot.mutation) + ' crescendo', 'mission'); play('upgrade'); }
   else if (!byDrone) { play('plant'); showToast(CONFIG.crops[cropKey].name + ' plantado', 'info'); }
   bus.emit('plant', { crop: cropKey, byDrone });
+  if(!byDrone)save();
   return true;
 }
 
@@ -231,13 +232,14 @@ function harvestPlot(plot, byDrone) {
   if (hasResearch('recycle') && Math.random() < 0.35) { state.seeds[plot.crop]++; if (!byDrone) showToast('Semente recuperada', 'good'); }
   if(!byDrone&&perk('nursery')&&!state.seeds[plot.crop]&&!state.plots.some(other=>other!==plot&&other.crop===plot.crop))state.seeds[plot.crop]=1;
   const key = plot.crop;
-  plot.lastCrop = key; plot.crop = null; plot.mutation = null; plot.progress = 0; plot.water = 0; plot.sick = false; plot.dirty = true;
+  plot.lastCrop = key; plot.crop = null; plot.mutation = null; plot.plantId=null; plot.fireGrant=null; plot.progress = 0; plot.water = 0; plot.sick = false; plot.dirty = true;
   addXp(byDrone ? Math.round(crop.xp * 0.6) : crop.xp);
   burst(plot.x, 1.2, plot.z, mut ? mut.color : crop.color, mut ? 40 : 22, 3, 3.5);
   const label = mut ? crop.name + ' ' + mut.name : crop.name;
   if (!byDrone) { play(mut ? 'mission' : 'harvest'); showToast('Colheu ' + amount + ' ' + label, mut ? 'mission' : 'good'); }
   else if (camera.position.distanceTo(plot.group.position) < 25) play('harvest');
   bus.emit('harvest', { crop: key, amount, byDrone, mutation: mutKeyName });
+  if(!byDrone)save(mutKeyName==='dragonfire');
   return true;
 }
 
@@ -1130,6 +1132,16 @@ function interact() {
 
 const CLOSE_ON_E = ['shop', 'research', 'drones', 'factory', 'structure', 'contracts', 'inventory'];
 
+export function receiveDragonBreath(grant,ticket){
+  let count=0;
+  for(const p of state.plots){
+    if(!p.available||!p.crop||p.mutation==='dragonfire'||!grant.plots.some(([id,crop,plantId])=>id===p.id&&crop===p.crop&&plantId===p.plantId))continue;
+    p.mutation='dragonfire';p.fireGrant=ticket;p.dirty=true;
+    burst(p.x,.65,p.z,0xff7829,8,.65,1.4);count++;
+  }
+  if(count){save(true);play('harvest');showToast('Rick aplicou Brasa de dragão em '+count+' canteiro(s)!','good');}
+  return count;
+}
 const breathButton=document.getElementById('dragonBreath');
 let breathPending=false,breathReadyAt=0;
 function breathPlots(){
@@ -1139,9 +1151,18 @@ async function castDragonBreath(){
   if(!dragonActive()||breathPending||state.mode!=='play'||state.paused||isModalOpen()||isResumeVisible())return;
   const remaining=Math.ceil((breathReadyAt-performance.now())/1000);
   if(remaining>0){showToast('Sopro recarregando · '+remaining+' s','info');return;}
-  if(!breathPlots().length){showToast('Chegue a até 6 m de um cultivo na sua fazenda.','info');return;}
+  const remote=world.dragonBreathTarget?.(camera.position.x,camera.position.z);
+  if(!breathPlots().length&&!remote){showToast('Chegue a até 6 m de um cultivo seu ou de um amigo.','info');return;}
   breathPending=true;
   try{
+    if(remote){
+      const sent=await world.sendDragonBreath(remote);
+      if(!sent.ok){showToast(sent.error||'Não foi possível enviar o sopro.','bad');return;}
+      breathReadyAt=performance.now()+12000;
+      myPet.breathe(remote.x,remote.z);
+      bus.emit('dragonfire',{farm:remote.id,x:remote.localX,z:remote.localZ});
+      play('harvest');showToast('Sopro enviado à fazenda de '+remote.nick+'.','good');return;
+    }
     const result=await accountRequest('admin',{command:'dragonfire'});
     if(!result.ok){showToast(result.error||'Não foi possível ativar o sopro.','bad');return;}
     if(!dragonActive()||state.mode!=='play'||state.paused||isModalOpen())return;
@@ -1153,7 +1174,7 @@ async function castDragonBreath(){
     myPet.breathe(near.x,near.z);
     bus.emit('dragonfire',{x:near.x,z:near.z});
     breathReadyAt=performance.now()+12000;
-    save();play('harvest');showToast('Brasa de dragão · '+plots.length+' canteiro(s)','good');
+    save(true);play('harvest');showToast('Brasa de dragão · '+plots.length+' canteiro(s)','good');
   }finally{breathPending=false;}
 }
 function bindInteraction() {
@@ -1273,6 +1294,7 @@ export function initGame(sceneRef, cameraRef, worldRef) {
     if (!p) continue;
     p.crop = CONFIG.crops[d.crop] ? d.crop : null; p.progress = d.progress || 0; p.water = d.water || 0; p.sick = !!d.sick;
     p.mutation = p.crop && CONFIG.mutations[d.mutation] ? d.mutation : null;
+    p.plantId=p.crop?(d.plantId||crypto.randomUUID()):null; p.fireGrant=p.mutation==='dragonfire'?d.fireGrant||null:null;
     p.lastCrop = p.crop || d.lastCrop || null; p.dirty = true;
   }
   state.savedPlots = [];
