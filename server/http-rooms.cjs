@@ -128,11 +128,11 @@ module.exports=async function handle(req,res){
         if(d.player){
           if(a.nick.toLowerCase()!=='rick')throw fail(403,'Apenas Rick pode ajudar outra fazenda.');
           if(!identity.test(d.player))throw fail(400,'Jogador inválido.');
-          if(['prison','prisonRelease'].includes(d.command)&&typeof d.ticket==='string'&&/^[a-f0-9-]{36}$/.test(d.castId||'')){
+          if(require('./pranks.cjs').allowed.has(d.command)&&typeof d.ticket==='string'&&/^[a-f0-9-]{36}$/.test(d.castId||'')){
             const grant=require('./pranks.cjs').inspect(d.ticket);
             if(grant.command!==d.command||grant.room!==code||grant.peer!==d.player)throw fail(403,'Comando não corresponde ao destino.');
             action={prankTicket:d.ticket,from:id,castId:d.castId};
-          }else if(require('./pranks.cjs').allowed.has(d.command))action={prank:d.command};
+          }else if(require('./pranks.cjs').allowed.has(d.command))throw fail(403,'Bilhete assinado obrigatório.');
           else if(['irrigate','cure'].includes(d.command))action={assist:d.command};
           else throw fail(400,'Comando desconhecido.');
         }else action=accounts.adminAction(a,d,true);
