@@ -165,7 +165,7 @@ export function setObjective(index) {
 }
 
 // ---------- Salvamento ----------
-export function save() {
+export function save(immediate = false) {
   const data = {
     version: CONFIG.version, tools:state.tools, merchantUntil:state.merchantUntil, adoptedPets: state.adoptedPets, activePet: state.activePet,
     money: state.money, water: state.water, maxWater: state.maxWater, energy: state.energy,
@@ -184,7 +184,7 @@ export function save() {
     islandUnlocked: state.islandUnlocked, islandVisited: state.islandVisited, visitors: state.visitors, pickups: state.pickups, nextPickupId: state.nextPickupId,
     plots: state.plots.map(p => ({ id: p.id, x: p.x, z: p.z, crop: p.crop, progress: p.progress, water: p.water, sick: p.sick, lastCrop: p.lastCrop, mutation: p.mutation }))
   };
-  queueSave(data);
+  queueSave(data, immediate);
   try { localStorage.setItem(saveKey, JSON.stringify(data)); } catch (e) { /* armazenamento cheio ou bloqueado */ }
 }
 
