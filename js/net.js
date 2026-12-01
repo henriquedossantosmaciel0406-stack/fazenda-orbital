@@ -310,7 +310,7 @@ function validSnapshot(s) {
 function handle(fromId, m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'bye' && N.mode === 'guest' && m.id === N.hostId) { leave(true); return; }
-  if(m.t==='rehello'&&N.mode==='guest'&&m.id===N.hostId){N.tr.sendHost(hello());N.lastFarm=null;sendFarm();N.forcePose=true;return;}
+  if(m.t==='rehello'&&N.mode==='guest'&&m.id===N.hostId){N.tr.sendHost({...hello(),resync:true});N.lastFarm=null;sendFarm();N.forcePose=true;return;}
 
   if (N.mode === 'host' && (!fromId || m.id !== fromId || ['sync','full'].includes(m.t))) return;
   if (N.mode === 'host' && m.t !== 'hi' && !N.remotes.has(fromId)) return;
@@ -575,7 +575,7 @@ export async function joinRoom(code,resume=null) {
       await new Promise((resolve,reject)=>{
         N.admission={resolve,reject};
         timer=setTimeout(()=>reject(new Error('O anfitrião não confirmou sua entrada.')),9000);
-        N.tr.sendHost(hello());
+        N.tr.sendHost({...hello(),resync:!!N.tr.resumed});
       });
     } finally { clearTimeout(timer); N.admission=null; }
     N.tPos = 0; N.forcePose=true;
