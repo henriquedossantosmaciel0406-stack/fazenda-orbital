@@ -1,6 +1,7 @@
 import {settle} from './cloud.js';
 import {renderPrison} from './orbital-prison.js';
 import {initVortex,updateVortex} from './vortex-eye.js';
+import {initEventShowcase,updateEventShowcase} from './event-showcase.js';
 // Ponto de entrada: renderer, cena, camera, loop principal e ligacao dos modulos.
 import * as THREE from 'three';
 import { createWorld } from './world.js';
@@ -61,6 +62,7 @@ initGame(scene, camera, world);
 initNet(scene, camera, () => session.nick, world);
 restoreEventVisuals();
 initVortex(scene,camera);
+initEventShowcase(scene,camera,world);
 
 // ---------- Qualidade e resolucao dinamica ----------
 const profiles = {
@@ -149,6 +151,7 @@ renderer.setAnimationLoop(() => {
   if(!state.prisonActive){player.update(dt, world);updateGame(dt);}
   updateNet(Math.min(raw, 0.5));
   updateVortex(dt);
+  updateEventShowcase(dt,renderer);
   if (++frame % 3 === 0) renderer.shadowMap.needsUpdate = true;
   if(!renderPrison(renderer,camera.aspect))renderer.render(scene, camera);
 
