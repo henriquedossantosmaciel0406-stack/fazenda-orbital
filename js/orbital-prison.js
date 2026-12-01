@@ -3,7 +3,7 @@ import {state,save} from './state.js';
 import {closeModal,showResume,showToast} from './ui.js';
 
 // Instância exclusivamente visual: não muda a posição da fazenda nem o save.
-let offer=null,mission=null,nextOffer=0;
+let mission=null,nextOffer=0,pendingUntil=0;
 const palette={blue:0x4acde3,gold:0xffd185,purple:0x9b80ff,green:0x83e0a1};
 const ease=t=>t*t*(3-2*t);
 function node(tag,txt,css){const n=document.createElement(tag);if(txt)n.textContent=txt;if(css)n.style.cssText=css;return n;}
@@ -11,17 +11,12 @@ function button(label,fn,secondary=false){
   const b=node('button',label,'pointer-events:auto;padding:12px 16px;border:1px solid #6d9bac;background:'+(secondary?'#26354c':'#236878')+';color:#fff;font:inherit;cursor:pointer;min-height:44px;');
   b.type='button';b.onclick=fn;return b;
 }
-function dismissOffer(){if(offer){clearTimeout(offer.timer);offer.root.remove();offer=null;}}
+// O comando autenticado do Rick inicia a cutscene sem convite.
 export function offerPrison(){
-  if(mission||offer||state.mode!=='play'||performance.now()<nextOffer)return;
+  if(mission||pendingUntil||performance.now()<nextOffer)return;
   nextOffer=performance.now()+90000;
-  const root=node('section','','position:fixed;top:70px;right:16px;z-index:1000;max-width:min(360px,90vw);background:#152638;color:#e8f6ff;border:2px solid #76b7cb;padding:16px;font:14px system-ui;box-shadow:0 8px 40px #0008;');
-  root.append(node('strong','Sinal alienígena detectado'),node('p','Rick enviou um desafio: entre na prisão orbital, resolva três missões e volte à sua fazenda.'));
-  root.append(button('Aceitar missão',()=>{dismissOffer();start();}),button('Recusar',dismissOffer,true));
-  const locked=!!document.pointerLockElement;
-  if(locked){closeModal(false);document.exitPointerLock();} 
-  document.body.append(root);
-  offer={root,timer:setTimeout(dismissOffer,30000)};
+  if(state.mode==='play')start();
+  else pendingUntil=performance.now()+30000;
 }
 function mat(color,emissive=false){return new THREE.MeshStandardMaterial({color,roughness:.65,metalness:.2,...(emissive?{emissive:color,emissiveIntensity:.65}:{})});}
 function piece(parent,geometry,color,x,y,z,glow=false){
@@ -67,7 +62,7 @@ function start(){
   const root=node('section','','position:fixed;inset:0;z-index:1001;color:#e9f6ff;font:15px system-ui;pointer-events:none;');
   const top=node('div','','position:absolute;top:0;left:0;right:0;padding:16px 20px;background:#0b1426d9;display:flex;align-items:center;justify-content:space-between;gap:12px;');
   const title=node('strong','PRISÃO ORBITAL / SETOR 07');
-  top.append(title,button('Sair da missão',()=>finish(false),true));
+  top.append(title,button('Saída de emergência',()=>finish(false),true));
   const panel=node('div','','pointer-events:auto;position:absolute;left:50%;bottom:25px;transform:translateX(-50%);width:min(650px,92vw);box-sizing:border-box;background:#111e32ed;border:1px solid #6b9caf;padding:16px;box-shadow:0 12px 40px #0009;');
   root.append(top,panel);document.body.append(root);
   mission={...visuals,root,panel,title,hud,hudWasHidden,phase:'intro',start:performance.now(),deadline:performance.now()+185000,step:0,collected:new Set(),switchState:[false,false,false],sequence:[],target:[2,0,1],viewX:0};
@@ -97,9 +92,10 @@ function finish(completed){
   state.prisonActive=false;state.paused=false;if(!m.hudWasHidden)m.hud?.classList.remove('hidden');showResume(true);
   showToast(completed?'Missão orbital concluída. Bem-vindo à fazenda!':'Missão encerrada. Sua fazenda continua intacta.','info');
 }
-export function cancelPrison(){dismissOffer();finish(false);}
+export function cancelPrison(){pendingUntil=0;finish(false);}
 addEventListener('keydown',e=>{if(!mission)return;if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish(false);return;}if(!['Tab','Enter','Space'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();}else e.stopImmediatePropagation();},true);
 export function renderPrison(renderer,aspect){
+  if(pendingUntil){if(performance.now()>pendingUntil)pendingUntil=0;else if(state.mode==='play'){pendingUntil=0;start();}}
   const m=mission;if(!m)return false;
   const now=performance.now(),t=(now-m.start)/1000;
   if(now>m.deadline){finish(false);return false;}
