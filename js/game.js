@@ -1148,7 +1148,9 @@ function breathPlots(){
   return state.plots.filter(p=>p.available&&p.crop&&p.mutation!=='dragonfire'&&Math.hypot(p.x-camera.position.x,p.z-camera.position.z)<=6);
 }
 async function castDragonBreath(){
-  if(!dragonActive()||breathPending||state.mode!=='play'||state.paused||isModalOpen()||isResumeVisible())return;
+  if(state.mode!=='play'||state.paused||isModalOpen()||isResumeVisible())return;
+  if(!dragonActive()){showToast('Equipe o dragão exclusivo do Rick para usar o sopro.','info');return;}
+  if(breathPending)return;
   const remaining=Math.ceil((breathReadyAt-performance.now())/1000);
   if(remaining>0){showToast('Sopro recarregando · '+remaining+' s','info');return;}
   const remote=world.dragonBreathTarget?.(camera.position.x,camera.position.z);
@@ -1161,7 +1163,7 @@ async function castDragonBreath(){
       breathReadyAt=performance.now()+12000;
       myPet.breathe(remote.x,remote.z);
       bus.emit('dragonfire',{farm:remote.id,x:remote.localX,z:remote.localZ});
-      play('harvest');showToast('Sopro enviado à fazenda de '+remote.nick+'.','good');return;
+      play('harvest');showToast('Sopro enviado à fazenda de '+remote.nick+'. Aguardando confirmação.','info');return;
     }
     const result=await accountRequest('admin',{command:'dragonfire'});
     if(!result.ok){showToast(result.error||'Não foi possível ativar o sopro.','bad');return;}
