@@ -13,18 +13,19 @@ function paintedTexture(width,height,sample) {
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
   texture.magFilter=THREE.LinearFilter;
   texture.minFilter=THREE.LinearMipmapLinearFilter;
-  texture.generateMipmaps=true; texture.needsUpdate=true;
+  texture.generateMipmaps=true; texture.anisotropy=4; texture.needsUpdate=true;
   return texture;
 }
 
 const tau=2*Math.PI;
 export function meadowPaint() {
-  const texture=paintedTexture(128,128,(u,v)=>{
+  const texture=paintedTexture(256,256,(u,v)=>{
     const x=u*tau,y=v*tau;
     const wash=Math.sin(x+Math.cos(2*y))+.7*Math.cos(2*y+.9*Math.sin(2*x))+.28*Math.sin(3*x-y);
-    if(wash>.86)return 0x96cb75;
-    if(wash<-.8)return 0x79b771;
-    return 0x86c374;
+    const fine=.12*Math.sin(19*x+3*Math.cos(12*y))+.09*Math.cos(23*y+8*x);
+    const n=Math.max(0,Math.min(1,(wash+fine+1.8)/3.6));
+    const r=Math.round(117+36*n),g=Math.round(175+31*n),b=Math.round(103+19*n);
+    return (r<<16)|(g<<8)|b;
   });
   texture.repeat.set(12,12);
   return texture;
