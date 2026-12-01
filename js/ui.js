@@ -413,7 +413,7 @@ export function toggleInventory() {
 let adminSession=false;
 async function openAdmin(){
   if(!adminSession)return;
-  const {prankNames}=await import('./farm-pranks.js');
+  const {prankNames,prankCatalog}=await import('./farm-pranks.js');
   const {netInfo,requestRoomAdmin}=await import('./net.js');
   const groups=[
     ['Atmosfera',[['clear','Abrir o céu'],...['tempest','rain','drought','solar','aurora','rainbow','dew','pollen','solstice','frostfront','vortex','lenticular'].map(id=>[id,CONFIG.events[id].name])]],
@@ -481,17 +481,32 @@ async function openAdmin(){
         }));
       }
     }
-    body.append(section('Fazendas na sala'));
+    body.append(section('Brincadeiras multiplayer'));
     const players=netInfo().remotes;
-    if(!players.length)body.append(el('p','hint','Entre em uma sala com outro jogador para ajudar a fazenda dele.'));
-    if(players.length)body.append(el('p','hint','Escolha um amigo. A abdução começa imediatamente, com cutscene e três desafios. Libertar encerra a missão.'));
+    if(!players.length)body.append(el('p','hint','Entre em uma sala com outro jogador.'));
     for(const player of players){
-      body.append(row({title:player.nick,buttons:[['irrigate','Regar fazenda'],['cure','Curar cultivos'],...Object.entries(prankNames)].map(([command,label])=>({
-        label,onClick:async()=>{
-          try{const result=await requestRoomAdmin({player:player.id,command});showToast(result?.status==='started'?'Cutscene iniciada em '+player.nick:result?.status==='pending'?'Missão recebida; inicia quando '+player.nick+' voltar ao jogo.':result?.status==='released'?'Jogador libertado.':result?.status==='already-active'?'O jogador já está na prisão.':label+' · enviado para '+player.nick,'good');}
-          catch(error){showToast(error.message,'bad');}
-        }
-      }))}));
+      const openPlayer=()=>{
+        const run=async(command,label)=>{
+          try{
+            const result=await requestRoomAdmin({player:player.id,command});
+            showToast(result?.status==='started'?label+' · iniciado em '+player.nick:result?.status==='pending'?'Missão recebida.':result?.status==='released'?'Jogador libertado.':result?.status==='stopped'?'Brincadeira encerrada.':result?.status==='already-active'?'O jogador já está na prisão.':label+' · enviado para '+player.nick,'good');
+          }catch(error){showToast(error.message,'bad');}
+          return 'keep';
+        };
+        openModal({id:'admin-pranks',title:'Brincadeiras · '+player.nick,hint:'Efeitos temporários, sem perda de progresso.',build(panel){
+          panel.append(row({title:'Controle da fazenda',buttons:[{label:'Regar',onClick:()=>run('irrigate','Regar fazenda')},{label:'Curar',onClick:()=>run('cure','Curar cultivos')},{label:'Encerrar efeito',onClick:()=>run('prankStop','Encerrar efeito')}]}));
+          panel.append(section('Prisão orbital'),row({title:'Abdução',desc:'Cutscene e três desafios, com saída de emergência.',buttons:[{label:'Abduzir',onClick:()=>run('prison',prankNames.prison)},{label:'Libertar',onClick:()=>run('prisonRelease',prankNames.prisonRelease)}]}));
+          for(const category of ['Cinema orbital','Fazenda maluca','Espetáculos']){
+            panel.append(section(category));
+            for(const [command,def] of Object.entries(prankCatalog).filter(([,v])=>v.group===category)){
+              panel.append(row({title:def.name,desc:def.desc+' · '+def.duration+' s'+(def.cinema?' · câmera cinematográfica':''),buttons:[{label:'Ativar',onClick:()=>run(command,def.name)}]}));
+            }
+          }
+          panel.append(menuButton('Voltar ao ADM',openAdmin,'secondary'));
+        }});
+        return 'keep';
+      };
+      body.append(row({title:player.nick,desc:'14 efeitos animados, prisão orbital e controles de assistência.',buttons:[{label:'Abrir brincadeiras',onClick:openPlayer}]}));
     }
     body.append(menuButton('Voltar',openPauseMenu,'secondary'));
   }});
@@ -568,6 +583,8 @@ export function openSettings() {
       const scare=el('div','setting');scare.append(el('span',null,'Susto do Vórtice Violeta'));
       const toggle=el('button',state.settings.vortexScare!==false?'active':'',state.settings.vortexScare!==false?'Ativado':'Desativado');toggle.type='button';toggle.setAttribute('aria-pressed',String(state.settings.vortexScare!==false));
       toggle.onclick=()=>{state.settings.vortexScare=state.settings.vortexScare===false;save();refreshModal();};scare.append(toggle);body.append(scare,el('p','hint','Susto 2D em pixel art com efeito sonoro no volume do jogo. O olho em pixel art permanece visível no céu.'));
+      const prank=el('div','setting');prank.append(el('span',null,'Brincadeiras dos amigos'));
+      const allow=el('button',state.settings.friendPranks!==false?'active':'',state.settings.friendPranks!==false?'Ativadas':'Desativadas');allow.type='button';allow.setAttribute('aria-pressed',String(state.settings.friendPranks!==false));allow.onclick=()=>{state.settings.friendPranks=state.settings.friendPranks===false;save();refreshModal();};prank.append(allow);body.append(prank);
       body.append(menuButton('Voltar', back, 'secondary'));
     }
   });
