@@ -1,4 +1,5 @@
 import {settle} from './cloud.js';
+import {renderPrison} from './orbital-prison.js';
 // Ponto de entrada: renderer, cena, camera, loop principal e ligacao dos modulos.
 import * as THREE from 'three';
 import { createWorld } from './world.js';
@@ -142,11 +143,10 @@ let frame = 0, ema = 16, adjustTimer = 0, goodChecks = 0, warmup = 4;
 renderer.setAnimationLoop(() => {
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.05);
-  player.update(dt, world);
-  updateGame(dt);
+  if(!state.prisonActive){player.update(dt, world);updateGame(dt);}
   updateNet(Math.min(raw, 0.5));
   if (++frame % 3 === 0) renderer.shadowMap.needsUpdate = true;
-  renderer.render(scene, camera);
+  if(!renderPrison(renderer,camera.aspect))renderer.render(scene, camera);
 
   // Resolucao dinamica: se o FPS cair, reduz a nitidez; se sobrar folga, devolve aos poucos.
   if (!document.hidden && raw < 0.5) ema += (raw * 1000 - ema) * 0.05;
