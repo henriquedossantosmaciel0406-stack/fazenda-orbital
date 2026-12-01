@@ -58,7 +58,7 @@ async function issue(req,res,a,remember){
 function allowedSave(data,nick){
   if(!data || nick.toLowerCase()==='rick')return data;
   if(data.prestige){delete data.prestige.abilities;delete data.prestige.cooldowns;}
-  if(Array.isArray(data.plots))for(const p of data.plots)if(p?.mutation==='dragonfire')p.mutation=null;
+  if(Array.isArray(data.plots))for(const p of data.plots)if(p?.mutation==='dragonfire'&&!require('./pranks.cjs').validFire(nick,p)){p.mutation=null;delete p.fireGrant;}
   if(data.activePet==='dragon')data.activePet=null;
   if(Array.isArray(data.adoptedPets))data.adoptedPets=data.adoptedPets.filter(k=>k!=='dragon');
   return data;
