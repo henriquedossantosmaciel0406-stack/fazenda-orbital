@@ -79,10 +79,17 @@ async function verifyStorage(){
   try{
     const saved=await fetchObject(path,true);
     if(saved?.version!==1)throw Error('Falha na leitura de Vega.');
-    saved.version=2;await putObject(path,saved);
-    if((await fetchObject(path,true))?.version!==2)throw Error('Falha na atualização de Vega.');
+    for(let version=2;version<=4;version++){
+      let record=await fetchObject(path);
+      if(record?.version!==version-1)record=await fetchObject(path,true);
+      if(record?.version!==version-1)throw Error('Versão incorreta antes da gravação.');
+      record.version=version;
+      try{await putObject(path,record);}
+      catch(error){if(!error.retryable)throw error;record=await fetchObject(path,true);if(record?.version!==version-1)throw Error('Versão incorreta após conflito.');record.version=version;await putObject(path,record);}
+      if((await fetchObject(path,true))?.version!==version)throw Error('Falha na confirmação da gravação.');
+    }
     try{await putObject(path,sample);}
-    catch(error){if(error.retryable)return;throw error;}
+    catch(error){if(error.retryable){console.info('Salvamento: três revisões consecutivas confirmadas; versão antiga rejeitada.');return;}throw error;}
     throw Error('Vega aceitou uma gravação desatualizada.');
   }finally{await del(path);}
 }
