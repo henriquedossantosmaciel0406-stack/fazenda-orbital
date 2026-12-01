@@ -2,6 +2,7 @@ import {settle} from './cloud.js';
 import {renderPrison} from './orbital-prison.js';
 import {initVortex,updateVortex} from './vortex-eye.js';
 import {initEventShowcase,updateEventShowcase} from './event-showcase.js';
+import {initSignatureScenes,updateSignatureScenes,renderSignatureShot} from './event-signatures.js';
 // Ponto de entrada: renderer, cena, camera, loop principal e ligacao dos modulos.
 import * as THREE from 'three';
 import { createWorld } from './world.js';
@@ -36,7 +37,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false; // atualizado manualmente a cada 3 quadros
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.04;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 700);
@@ -63,6 +65,7 @@ initNet(scene, camera, () => session.nick, world);
 restoreEventVisuals();
 initVortex(scene,camera);
 initEventShowcase(scene,camera,world);
+initSignatureScenes(scene,camera,world);
 
 // ---------- Qualidade e resolucao dinamica ----------
 const profiles = {
@@ -91,6 +94,11 @@ function applyQuality() {
   world.skyPlanet.visible=preset.planet;
   world.skyPlanet.children[1].visible=q==='alta';
   world.stars.geometry.setDrawRange(0,preset.stars);
+  sun.shadow.normalBias=q==='alta'?.035:.055;
+  sun.shadow.bias=-.00018;
+  sun.shadow.radius=q==='alta'?3:2;
+  const anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),q==='alta'?8:q==='media'?4:1);
+  const seenMaps=new Set();scene.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){const map=m.map;if(map&&!seenMaps.has(map)&&map.minFilter===THREE.LinearMipmapLinearFilter){seenMaps.add(map);if(map.anisotropy!==anisotropy){map.anisotropy=anisotropy;map.needsUpdate=true;}}}});
   const size = preset.shadow || 512;
   if (sun.shadow.mapSize.x !== size) {
     sun.shadow.mapSize.set(size, size);
@@ -152,8 +160,9 @@ renderer.setAnimationLoop(() => {
   updateNet(Math.min(raw, 0.5));
   updateVortex(dt);
   updateEventShowcase(dt,renderer);
+  updateSignatureScenes(dt);
   if (++frame % 3 === 0) renderer.shadowMap.needsUpdate = true;
-  if(!renderPrison(renderer,camera.aspect))renderer.render(scene, camera);
+  if(!renderPrison(renderer,camera.aspect)){renderer.render(scene,camera);renderSignatureShot(renderer,ema);}
 
   // Resolucao dinamica: se o FPS cair, reduz a nitidez; se sobrar folga, devolve aos poucos.
   if (!document.hidden && raw < 0.5) ema += (raw * 1000 - ema) * 0.05;
