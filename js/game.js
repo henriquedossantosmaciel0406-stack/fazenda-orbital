@@ -449,7 +449,8 @@ function createInstance(data, animate) {
   const inst = { data, group, def, build: animate ? 0 : -1, timer: Math.random() * 3 };
   if (animate) group.scale.setScalar(0.01); else group.scale.setScalar(group.userData.baseScale || 1);
   instances.push(inst);
-  world.colliders.push({ x: data.x, z: data.z, radius: Math.max(0.4, def.radius * 0.6) });
+  inst.collider={ x: data.x, z: data.z, radius: Math.max(0.4, def.radius * 0.6) };
+  world.colliders.push(inst.collider);
   return inst;
 }
 
@@ -639,6 +640,45 @@ function upgradeStructure(inst) {
   save();
 }
 
+// Remove somente estruturas da fazenda local. Os modelos podem compartilhar
+// geometria e materiais; apenas geometrias marcadas como próprias são descartadas.
+function removeStructure(inst){
+  const i=instances.indexOf(inst),j=state.structures.indexOf(inst.data);
+  if(i<0||j<0){showToast('Esta estrutura já foi retirada.','info');return false;}
+  const s=inst.data,refund=Math.floor(inst.def.cost*.5);
+  instances.splice(i,1);state.structures.splice(j,1);
+  const collider=world.colliders.indexOf(inst.collider);
+  if(collider>=0)world.colliders.splice(collider,1);
+  scene.remove(inst.group);
+  const owned=new Set();inst.group.traverse(o=>{if(o.userData.ownedGeometry&&o.geometry)owned.add(o.geometry);});
+  owned.forEach(g=>g.dispose());
+  // Não apaga produtos se a retirada de um silo reduzir a capacidade.
+  // O estoque excedente permanece e bloqueia novas entradas até liberar espaço.
+  recomputeEffects();
+  state.money+=refund;
+  if(s.type==='battery')state.energy=Math.min(state.energy,maxEnergy());
+  if(target.ref===inst){target.type=null;target.ref=null;setPrompt('');}
+  save(true);bus.emit('structureRemoved',{id:s.id});
+  updateHUD();play('build');
+  showToast(inst.def.name+' retirada. Reembolso: '+refund+' CR.','good');
+  return true;
+}
+function confirmStructureRemoval(inst){
+  const s=inst.data,def=inst.def,refund=Math.floor(def.cost*.5);
+  const warnings={
+    silo:'O limite de estoque diminuirá. Produtos já guardados não serão apagados.',
+    battery:'A capacidade máxima de energia diminuirá.',
+    lab:'O acesso a novas pesquisas depende de um laboratório construído.',
+    factory:'A produção da fábrica ficará indisponível enquanto ela não existir.'
+  };
+  openModal({id:'structure-removal',title:'Retirar '+def.name,hint:'Confirme a retirada da sua estrutura.',build(body){
+    if(!instances.includes(inst)){body.append(el('p','hint','Esta estrutura já foi retirada.'));return;}
+    body.append(row({title:'Remover permanentemente',desc:'Reembolso: '+refund+' CR (50% do preço inicial). Melhorias e cristais não são reembolsados. '+(warnings[s.type]||'O espaço ocupado e os efeitos da estrutura serão liberados.'),buttons:[
+      {label:'Cancelar',onClick:()=>{openStructurePanel(inst);return 'keep';}},
+      {label:'Confirmar retirada',cls:'danger',onClick:()=>removeStructure(inst)?'close':'keep'}
+    ]}));
+  }});
+}
 function openStructurePanel(inst) {
   const s = inst.data, def = inst.def;
   openModal({
@@ -662,6 +702,7 @@ function openStructurePanel(inst) {
           }));
         }
       }
+      items.push(row({title:'Retirar estrutura',desc:'Libere o terreno e recupere metade do preço inicial.',buttons:[{label:'Retirar',cls:'danger',onClick:()=>{confirmStructureRemoval(inst);return 'keep';}}]}));
       const list = el('div', 'list'); items.forEach(i => list.append(i)); body.append(list);
     }
   });
