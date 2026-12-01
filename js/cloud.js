@@ -14,7 +14,7 @@ export async function api(route,data){
     const opts=data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)};
     // Navegadores podem continuar envios pequenos quando a página é fechada.
     if(route==='save'&&document.hidden&&opts.body&&new TextEncoder().encode(opts.body).length<=60*1024)opts.keepalive=true;
-    const res=await serviceRequest(route,opts,{replay:['session','save','login','register','recover'].includes(route),...(route==='save'?{timeout:25000,singleHttpFailure:true}:{})});
+    const res=await serviceRequest(route,opts,{replay:['session','save','login','register','recover','prank-ticket','prank-check','admin'].includes(route),...(route==='save'?{timeout:25000,singleHttpFailure:true}:{})});
     return {...await res.json(),status:res.status};
   }catch{return {ok:false,error:'Sem resposta do servidor.',code:'NETWORK'};}
 }
