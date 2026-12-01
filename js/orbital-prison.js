@@ -176,20 +176,46 @@ function qteInput(key){
   if(m.qIndex>=m.qSeq.length){advance(m);return;}
   m.qWindow=Math.max(m.finalQte?.78:1.05,m.qWindow-.065);m.qStart=m.gameTime;m.qLimit=m.qStart+m.qWindow;drawQTE(m);
 }
-function togglePattern(a,i){for(const j of [(i+4)%5,i,(i+1)%5])a[j]=!a[j];}
+// Roteamento visível: cada peça tem duas portas. O caminho sempre é solucionável.
+const route=[{cell:3,ports:[3,0]},{cell:0,ports:[2,1]},{cell:1,ports:[3,2]},{cell:4,ports:[0,1]},{cell:5,ports:[3,1]}];
+const portGlyph={ '0,1':'└','0,2':'│','0,3':'┘','1,2':'┌','1,3':'─','2,3':'┐' };
+function portsAt(i,r){return route[i].ports.map(p=>(p+r)%4).sort((a,b)=>a-b).join(',');}
+function correct(i,r){return portsAt(i,r)===portsAt(i,0);}
+function progress(m){let i=0;while(i<route.length&&correct(i,m.rot[i]))i++;return i;}
 function startCircuit(m){
-  m.mode='circuit';m.pattern=Array(5).fill(true);const moves=seq(4,[0,1,2,3,4]);moves.forEach(i=>togglePattern(m.pattern,i));
-  if(m.pattern.every(Boolean))togglePattern(m.pattern,2);m.cMoves=0;drawCircuit(m);
+  m.mode='circuit';m.initialRot=route.map((_,i)=>i%2?1+Math.floor(Math.random()*3):0);
+  m.initialRot[0]=1+Math.floor(Math.random()*3);m.rot=m.initialRot.slice();m.cMoves=0;m.hintIndex=-1;
+  m.deadline=Math.max(m.deadline,Date.now()+120000);drawCircuit(m);
 }
 function drawCircuit(m,note=''){
-  heading(m,'Restaurar a matriz de energia',note||'Cada módulo alterna seu estado e o dos dois vizinhos. Acenda os cinco módulos.');
-  const row=node('div','','display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;');
-  m.pattern.forEach((on,i)=>{
-    m.switches[i].material.color.setHex(on?0x68d9ad:0x3c5368);m.switches[i].material.emissive.setHex(on?0x45bc98:0x172635);
-    const b=button(String(i+1)+' · '+(on?'ON':'OFF'),()=>{if(mission!==m)return;togglePattern(m.pattern,i);m.cMoves++;play('click');if(m.pattern.every(Boolean)){play('prisonPass');advance(m);}else drawCircuit(m);},!on);row.append(b);
-  });
-  m.panel.append(row,node('p','Movimentos: '+m.cMoves+'  |  Módulos ativos: '+m.pattern.filter(Boolean).length+'/5','margin:10px 0 0;color:#9bb4c4;'));
-  screen(m,1,'MATRIZ',m.pattern.filter(Boolean).length+'/5 ONLINE',m.pattern.filter(Boolean).length/5);
+  heading(m,'Restaurar o fluxo de energia',note||'Gire as cinco conexões até ligar a entrada à saída. A energia percorre os tubos conectados.');
+  const count=progress(m);
+  const board=node('div','','display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-width:340px;margin:8px auto;');
+  const cellLabels=['2','3','','1','4','5'];
+  for(let cell=0;cell<6;cell++){
+    const i=route.findIndex(r=>r.cell===cell);
+    if(i<0){board.append(node('div','', 'min-height:52px;border:1px dashed #294457;border-radius:5px;'));continue;}
+    const b=button('',()=>{
+      if(mission!==m||m.mode!=='circuit')return;
+      m.rot[i]=(m.rot[i]+1)%4;m.cMoves++;m.hintIndex=-1;play('click');
+      if(progress(m)===route.length){play('prisonPass');advance(m);}else drawCircuit(m);
+    },i>=count);
+    b.style.cssText+=';position:relative;padding:4px 8px;height:56px;font-size:37px;line-height:1;border-color:'+(i===m.hintIndex?'#ffd486':i<count?'#7de6c5':'#456177')+';color:'+(i<count?'#91ffd4':'#aac9de')+';background:'+(i<count?'#164b43':'#182d42');
+    b.textContent=portGlyph[portsAt(i,m.rot[i])];
+    b.setAttribute('aria-label','Girar módulo '+(i+1));
+    const badge=node('span',cellLabels[cell],'position:absolute;top:3px;left:5px;font:10px monospace;color:#b0c4d0;');b.append(badge);
+    if(i===0)b.append(node('span','ENTRADA','position:absolute;bottom:2px;left:4px;font:8px monospace;'));
+    if(i===4)b.append(node('span','SAÍDA','position:absolute;bottom:2px;right:4px;font:8px monospace;'));
+    board.append(b);
+  }
+  const controls=node('div','','display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;');
+  controls.append(button('Reiniciar',()=>{m.rot=m.initialRot.slice();m.cMoves=0;m.hintIndex=-1;drawCircuit(m);},true),button('Dica',()=>{
+    const i=progress(m);if(i>=route.length)return;m.hintIndex=i;
+    drawCircuit(m,'Gire o módulo '+(i+1)+' até ficar assim: '+portGlyph[portsAt(i,0)]+'.');
+  },true));
+  m.panel.append(board,controls,node('p','Conexões energizadas: '+count+'/5 · Movimentos: '+m.cMoves,'text-align:center;color:#a4c4d2;margin:6px 0 0;'));
+  m.switches.forEach((o,i)=>{o.material.color.setHex(i<count?0x68d9ad:0x3c5368);o.material.emissive.setHex(i<count?0x45bc98:0x172635);});
+  screen(m,1,'FLUXO DE ENERGIA',count+'/5 CONECTADOS',count/5);
 }
 function startMemory(m){
   m.mode='memory';m.memory=seq(6,[0,1,2,3]);m.memStart=m.gameTime;m.memShowUntil=m.gameTime+5.2;m.memIndex=0;drawMemory(m);
