@@ -89,7 +89,7 @@ module.exports=async function api(req,res,route,attempt=0){
   const send=(status,data)=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}).end(JSON.stringify(data));
   try{
     if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)throw fail(403,'Origem inválida.');
-    if(route==='session'&&req.method==='GET')return send(200,{...view((await current(req)).a),profile:req.archive?'archive':'main'});
+    if(route==='session'&&req.method==='GET')return send(200,{...view((await current(req,cloud)).a),profile:req.archive?'archive':'main'});
     if(req.method!=='POST')throw fail(405,'Método inválido.');
     const data=await body(req);req.body=data;
     if(['register','login','recover'].includes(route)){
@@ -155,14 +155,18 @@ module.exports=async function api(req,res,route,attempt=0){
     if(route==='save'){
       if(data.nick!==a.nick||(data.profile&&data.profile!==(req.archive?'archive':'main')))throw fail(409,'A conta mudou em outra aba. Reabra o jogo.');
       const opId=typeof data.opId==='string'&&/^[0-9a-f-]{36}$/.test(data.opId)?data.opId:null;
-      if(opId && a.lastSaveId===opId && a.revision===data.revision+1)return send(200,{ok:true,revision:a.revision});
-      if(data.revision!==a.revision)throw fail(409,'Há progresso mais recente em outro navegador. Reabra o jogo para carregá-lo.');
+      if(opId && a.lastSaveId===opId && a.revision===data.revision+1){console.info('orbital-save-confirmed',a.revision,'replayed');return send(200,{ok:true,revision:a.revision});}
+      if(data.revision!==a.revision){
+        if(cloud&&attempt===0)return api(req,res,route,1);
+        throw fail(409,'Há progresso mais recente em outro navegador. Reabra o jogo para carregá-lo.');
+      }
       if(data.save!==null&&!validSave(data.save))throw fail(400,'Progresso inválido.');
       if(a.nick.toLowerCase()!=='rick'&&data.save?.prestige?.abilities){
         // Uma aba antiga ainda envia as técnicas. Reembolsa só a posse já registrada.
         data.save.prestige.stars=(data.save.prestige.stars||0)+retiredStars(a.save?.prestige?.abilities);
       }
-      a.save=allowedSave(data.save,a.nick);a.lastSaveId=opId;a.revision++;await backend(req).write(a);return send(200,{ok:true,revision:a.revision});
+      a.save=allowedSave(data.save,a.nick);a.lastSaveId=opId;a.revision++;await backend(req).write(a);
+      console.info('orbital-save-confirmed',a.revision,attempt?'recovered':'direct');return send(200,{ok:true,revision:a.revision});
     }
     if(route==='logout'){a.sessions=a.sessions.filter(s=>s.hash!==key);await backend(req).write(a);cookie(req,res,'',0);return send(200,{ok:true});}
     throw fail(404,'Rota desconhecida.');
