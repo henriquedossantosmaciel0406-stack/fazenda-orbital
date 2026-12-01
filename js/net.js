@@ -835,6 +835,7 @@ export function initNet(sceneRef, cameraRef, getNick, worldRef) {
   };
   bus.on('dragonfire',data=>{if(N.tr){send({t:'dragonfire',id:N.myId,...data});sendFarm();}});
   bus.on('irrigate', data => { if (N.tr) send({t:'spray',id:N.myId,...data}); });
+  bus.on('structureRemoved',()=>{if(N.tr&&['host','guest'].includes(N.mode)){N.lastFarm=null;sendFarm();}});
   addEventListener('pagehide',()=>{rememberRoom();if(N.tr?.suspend)N.tr.suspend();else if(N.tr)N.tr.close();});
 }
 
