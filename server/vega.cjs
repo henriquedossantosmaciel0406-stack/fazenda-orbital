@@ -4,7 +4,7 @@ const {randomUUID}=require('node:crypto');
 const etag=Symbol('etag');
 const options={access:'private',addRandomSuffix:false};
 const objectKey=(prefix,nick)=>prefix+'/v1/players/'+hash(nick.toLowerCase())+'.json';
-const collision=()=>Object.assign(fail(409,'A conta mudou em outro aparelho. Tente de novo.'),{retryable:true});
+const collision=()=>Object.assign(fail(503,'Armazenamento ocupado. O progresso será sincronizado novamente.'),{retryable:true});
 
 async function fetchObject(path){
   const {get,BlobNotFoundError}=await import('@vercel/blob');
