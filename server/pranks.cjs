@@ -14,18 +14,19 @@ function issue(a,d){
   const payload=Buffer.from(JSON.stringify({room:d.room,peer:d.peer,nick:d.nick.toLowerCase(),command:d.command,id:randomUUID(),expires:Date.now()+30000,...(d.command==='dragonfire'?{plots:d.plots}:{})})).toString('base64url');
   return payload+'.'+sign(payload);
 }
-function verify(a,ticket,stored=false){
+function inspect(ticket,stored=false){
   if(typeof ticket!=='string'||ticket.length>8192)throw fail(400,'Bilhete inválido.');
   const parts=ticket.split('.');
   if(parts.length!==2||!/^[-\w]{43}$/.test(parts[1])||!timingSafeEqual(Buffer.from(parts[1]),Buffer.from(sign(parts[0]))))throw fail(403,'Bilhete inválido.');
   const d=JSON.parse(Buffer.from(parts[0],'base64url').toString());
-  if((!stored&&d.expires<=Date.now())||d.nick!==a.nick.toLowerCase())throw fail(403,'Brincadeira expirada ou endereçada a outro jogador.');
+  if(!stored&&d.expires<=Date.now())throw fail(403,'Brincadeira expirada.');
   return d;
 }
+function verify(a,ticket,stored=false){const d=inspect(ticket,stored);if(d.nick!==a.nick.toLowerCase())throw fail(403,'Brincadeira endereçada a outro jogador.');return d;}
 function validFire(nick,p){
   try{
     const d=verify({nick},p.fireGrant,true);
     return d.command==='dragonfire'&&d.plots.some(([id,crop,plantId])=>id===p.id&&crop===p.crop&&plantId===p.plantId);
   }catch{return false;}
 }
-module.exports={allowed,issue,verify,validFire};
+module.exports={allowed,issue,inspect,verify,validFire};
