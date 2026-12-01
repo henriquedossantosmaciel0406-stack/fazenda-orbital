@@ -2,15 +2,22 @@ import {serviceRequest} from './service-pool.js';
 import {motionLinks} from './motion-link.js';
 // O transporte HTTP usa a mesma origem do jogo. Uma queda curta repete o mesmo
 // lote com o mesmo número, inclusive quando o servidor já confirmou um presente.
-export async function connectHttpRoom(op,code,handlers){
+export async function connectHttpRoom(op,code,handlers,resume=null){
   async function request(data,closing=false){
     const response=await serviceRequest('room',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,...data}),keepalive:closing},{replay:data.op==='poll'||closing,timeout:4500});
     const body=await response.json();
     if(!response.ok||!body.ok)throw Object.assign(new Error(body.error||'Falha no servidor de salas.'),{status:response.status});
     return body;
   }
-  const {id,token,size,readOnlyPoll}=await request({op,compact:true,rtc:typeof RTCPeerConnection==='function'});
-  let active=true,timer,seq=1,after=0,pending=null,failures=0,alone=size===1;
+  const opts={compact:true,rtc:typeof RTCPeerConnection==='function'};
+  let admission;
+  if(resume?.id&&resume?.token){
+    try{admission=await request({op:'resume',id:resume.id,token:resume.token,role:op,...opts});}
+    catch(e){if(e.status!==410)throw e;}
+  }
+  if(!admission)admission=await request({op,...opts});
+  const {id,token,size,readOnlyPoll}=admission;
+  let active=true,timer,seq=admission.seq||1,after=admission.after||0,pending=null,failures=0,alone=size===1;
   const queue=[];
   const known={};
   let lastPoll=-Infinity,movingUntil=0,wakePending=false;
@@ -49,7 +56,7 @@ export async function connectHttpRoom(op,code,handlers){
   }
   function stop(){
     if(!active)return;
-    active=false;motion.close();clearTimeout(timer);removeEventListener('pagehide',close);
+    active=false;motion.close();clearTimeout(timer);removeEventListener('pagehide',stop);
   }
   function close(){
     if(!active)return;stop();request({op:'leave',id,token},true).catch(()=>{});
@@ -103,6 +110,6 @@ export async function connectHttpRoom(op,code,handlers){
       retrying=true;delay=Math.min(4000,250*2**failures)+Math.random()*350;
     }finally{inFlight=false;if(active)schedule(wakePending&&!retrying?0:(delay??235));wakePending=false;}
   }
-  addEventListener('pagehide',close);schedule(10);
-  return {id,close,admin:async action=>{const result=await request({op:'admin',id,token,...action});motion.wake(action.player);wakePoll();return result;},directPoses:true,sendHost:msg=>enqueue({msg}),sendTo:(to,msg)=>enqueue({to,msg}),broadcast:(msg,except)=>enqueue({except,msg})};
+  addEventListener('pagehide',stop);schedule(10);
+  return {id,close,suspend:stop,resumed:!!admission.resumed,resumeInfo:()=>({id,token}),admin:async action=>{const result=await request({op:'admin',id,token,...action});motion.wake(action.player);wakePoll();return result;},directPoses:true,sendHost:msg=>enqueue({msg}),sendTo:(to,msg)=>enqueue({to,msg}),broadcast:(msg,except)=>enqueue({except,msg})};
 }
