@@ -7,7 +7,7 @@ export function motionLinks(self,signal,receive,onWake){
     const link=links.get(id);links.delete(id);
     if(link){link.pc.onconnectionstatechange=null;link.pc.close();}
   }
-  const roomTypes=new Set(['hi','farm','bye','spray','dragonfire','dragonGrant','dragonAck','prankTicket','gift','giftok','giftno','full']);
+  const roomTypes=new Set(['hi','rehello','farm','bye','spray','dragonfire','dragonGrant','dragonAck','prankTicket','gift','giftok','giftno','full']);
   function attach(link,channel){
     channel.onclose=()=>{if(links.get(link.id)===link)onWake();};
     if(channel.label==='room'){
