@@ -20,7 +20,7 @@ export async function serviceRequest(route,options={},settings={}){
       const response=await send(route,options,settings.timeout||11000);
       if(response.status<500){preferred=index;return response;}
       preferred=(index+1)%servers.length;
-      if(!settings.replay||step===servers.length-1)return response;
+      if(!settings.replay||settings.singleHttpFailure||step===servers.length-1)return response;
     }catch(error){
       preferred=(index+1)%servers.length;
       if(!settings.replay)throw error;
