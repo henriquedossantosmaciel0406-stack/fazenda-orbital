@@ -1,9 +1,9 @@
 // Visual cartoon: sombreamento em degraus (toon), cores vivas e contorno escuro (casco invertido).
 import * as THREE from 'three';
 
-// Rampa de 3 tons: sombra suave, meio-tom e luz cheia
-const ramp = new Uint8Array([122, 202, 255]);
-export const toonGradient = new THREE.DataTexture(ramp, 3, 1, THREE.RedFormat);
+// Quatro faixas de luz, com sombras coloridas e meio-tom mais rico.
+const ramp = new Uint8Array([106, 160, 213, 255]);
+export const toonGradient = new THREE.DataTexture(ramp, 4, 1, THREE.RedFormat);
 toonGradient.minFilter = toonGradient.magFilter = THREE.NearestFilter;
 toonGradient.generateMipmaps = false;
 toonGradient.needsUpdate = true;
@@ -13,7 +13,7 @@ const hsl = {};
 export function cartoonColor(hex) {
   const c = new THREE.Color(hex);
   c.getHSL(hsl);
-  c.setHSL(hsl.h, Math.min(1, hsl.s * 1.22 + 0.04), Math.min(0.92, hsl.l * 1.05 + 0.015));
+  c.setHSL(hsl.h, Math.min(1, hsl.s * 1.14 + 0.035), Math.min(0.92, hsl.l * 1.035 + 0.012));
   return c;
 }
 
