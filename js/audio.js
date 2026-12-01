@@ -66,6 +66,10 @@ const SOUNDS = {
   mission: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'sine', 0.22)); },
   rain:    () => noise(0, 0.6, 3000, 0.06, 0.6),
   alert:   () => { tone(740, 0, 0.14, 'sine', 0.18); tone(554, 0.16, 0.2, 'sine', 0.18); },
+  vortexScare: () => { tone(135,0,.55,'triangle',.18,53);tone(310,.015,.42,'sawtooth',.09,92);noise(.02,.36,880,.12,1.1); },
+  prisonArrival: () => { tone(90,0,1.4,'triangle',.15,145);noise(.14,.8,300,.07,.7);tone(390,.45,.7,'sine',.09,210); },
+  prisonPass: () => { tone(440,0,.12,'triangle',.13);tone(660,.08,.18,'triangle',.12); },
+  prisonFail: () => { tone(170,0,.17,'triangle',.12,125); },
   click:   () => tone(900, 0, 0.04, 'square', 0.06)
 };
 
