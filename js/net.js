@@ -1,6 +1,6 @@
 import {startPrank,tickPrank,endPrank,prankNames} from './farm-pranks.js';
 import {offerPrison,cancelPrison} from './orbital-prison.js';
-import {visiting,hosted,api} from './cloud.js';
+import {visiting,hosted,archiveProfile,api} from './cloud.js';
 import {makeFarmer,animateFarmer,companion,PETS} from './actors.js';
 import {canModel} from './watering-can.js';
 import {planetAt} from './planets.js';
@@ -38,6 +38,20 @@ const inFarm = (x, z) => x > FARM_RECT.x0 && x < FARM_RECT.x1 && z > FARM_RECT.z
 const onIsland = (x,z) => Math.hypot(x-CONFIG.island.x,z-CONFIG.island.z) < CONFIG.island.radius-1;
 const onParcel = (x,z,island) => inFarm(x,z) || (island && onIsland(x,z));
 const newCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+const roomKey=()=> 'orbital-last-room:'+String(nickOf()).toLowerCase()+':'+(visiting?'visitor':archiveProfile?'archive':'main');
+export function lastRoom(){
+  try{const r=JSON.parse(sessionStorage.getItem(roomKey())||'null');return r&&/^[A-Z0-9]{6}$/.test(r.code)&&['host','guest'].includes(r.role)&&Date.now()-r.time<86400000?r:null;}catch{return null;}
+}
+function rememberRoom(){
+  if(!N.code||!['host','guest'].includes(N.mode))return;
+  try{sessionStorage.setItem(roomKey(),JSON.stringify({code:N.code,role:N.mode,time:Date.now(),resume:N.tr?.resumeInfo?.()||null}));}catch{}
+}
+function forgetRoom(){try{sessionStorage.removeItem(roomKey());}catch{}}
+export async function reconnectRoom(){
+  const saved=lastRoom();if(!saved)return {ok:false,error:'Não há sala anterior nesta aba.'};
+  if(saved.role==='host')return hostRoom(saved.code,saved.resume);
+  return joinRoom(saved.code,saved.resume);
+}
 
 // ---------------------------------------------------------------- Transportes
 function loadPeerJS() {
@@ -265,6 +279,7 @@ function makeSnapshot() {
   const p = [];
   for (const q of state.plots) {
     if (!q.available) continue;
+    if(q.crop&&!q.plantId)q.plantId=crypto.randomUUID();
     const growT = q.crop ? CONFIG.crops[q.crop].growTime : 1;
     p.push([q.id, q.crop || 0, q.crop ? +Math.min(1, q.progress / growT).toFixed(2) : 0, q.mutation || 0, q.sick ? 1 : 0, q.x, q.z, q.kind === 'tower' ? 1 : q.kind === 'island' ? 2 : 0, q.crop ? q.plantId || null : null]);
   }
@@ -295,6 +310,7 @@ function validSnapshot(s) {
 function handle(fromId, m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'bye' && N.mode === 'guest' && m.id === N.hostId) { leave(true); return; }
+  if(m.t==='rehello'&&N.mode==='guest'&&m.id===N.hostId){N.tr.sendHost(hello());N.lastFarm=null;sendFarm();N.forcePose=true;return;}
 
   if (N.mode === 'host' && (!fromId || m.id !== fromId || ['sync','full'].includes(m.t))) return;
   if (N.mode === 'host' && m.t !== 'hi' && !N.remotes.has(fromId)) return;
@@ -315,7 +331,7 @@ function handle(fromId, m) {
     if (m.to !== N.myId) { if (N.mode === 'host' && fromId) N.tr.sendTo(m.to, m); return; }
     if(m.t==='prankTicket'){void acceptPrank(m.ticket);return;}
     if(m.t==='dragonGrant'){void acceptDragonGrant(m.ticket,m.id,m.castId);return;}
-    if(m.t==='dragonAck'){const pending=dragonCasts.get(m.castId);if(pending&&pending.peer===m.id){dragonCasts.delete(m.castId);showToast(m.count>0?'Brasa aplicada em '+m.count+' canteiro(s) de '+pending.nick+'.':'O amigo não tinha mais os cultivos selecionados.','info');}return;}
+    if(m.t==='dragonAck'){const pending=dragonCasts.get(m.castId);if(pending&&pending.peer===m.id){dragonCasts.delete(m.castId);showToast(m.count>0?'Brasa aplicada em '+m.count+' canteiro(s) de '+pending.nick+'.':(typeof m.error==='string'?m.error.slice(0,160):'O amigo não tinha mais os cultivos selecionados.'),m.count>0?'good':'info');}return;}
     if (m.t === 'gift') receiveGift(m); else if (m.t === 'giftok' || m.t === 'giftno') giftResult(m);
     return;
   }
@@ -522,27 +538,29 @@ function setupTransportHandlers() {
 }
 
 // ---------------------------------------------------------------- Entrar e sair
-export async function hostRoom() {
+export async function hostRoom(previousCode=null,resume=null) {
   if (N.mode !== 'solo') return { ok: false, error: 'Voce ja esta em uma sala' };
   try {
-    let code = visiting?'0'+newCode().slice(1):newCode();
+    let code = previousCode || (visiting?'0'+newCode().slice(1):newCode());
     N.mode = 'joining';
     const handlers = setupTransportHandlers();
     if(!visiting && relayAddress() && !LOCAL){
-      try{N.tr=await connectRelay('host',code,handlers);}
+      try{N.tr=code.startsWith('1')?await hostPeer(code,handlers):await connectRelay('host',code,handlers,resume);}
       catch(error){
-        if(!hosted || (error.status && error.status<500 && error.status!==429))throw error;
+        if(previousCode||!hosted || (error.status && error.status<500 && error.status!==429))throw error;
         code='1'+code.slice(1);
         N.tr=await hostPeer(code,handlers);
       }
     }else N.tr=await (LOCAL&&!visiting?hostLocal:hostPeer)(code,handlers);
     N.lastFarm = null; N.mode = 'host'; N.code = code; N.myId = N.tr.id;
+    rememberRoom();
+    if(N.tr.resumed){send({t:'rehello',id:N.myId});N.tSync=0;N.forcePose=true;}
     refreshChip();
     return { ok: true, code };
   } catch (e) { N.mode = 'solo'; N.tr = null; return { ok: false, error: e.message || 'Falha ao criar a sala' }; }
 }
 
-export async function joinRoom(code) {
+export async function joinRoom(code,resume=null) {
   code = (code || '').trim().toUpperCase();
   if (N.mode !== 'solo') return { ok: false, error: 'Voce ja esta em uma sala' };
   if (!/^[A-Z0-9]{6}$/.test(code)) return { ok: false, error: 'Codigo invalido (6 letras e numeros)' };
@@ -550,7 +568,7 @@ export async function joinRoom(code) {
     N.mode = 'joining';
     const handlers = setupTransportHandlers();
     if(visiting!==code.startsWith('0'))throw new Error('Contas e visitantes jogam em salas separadas. Confira o código.');
-    N.tr = visiting||code.startsWith('1') ? await joinPeer(code,handlers) : relayAddress() && !LOCAL ? await connectRelay('join', code, handlers) : await (LOCAL ? joinLocal : joinPeer)(code, handlers);
+    N.tr = visiting||code.startsWith('1') ? await joinPeer(code,handlers) : relayAddress() && !LOCAL ? await connectRelay('join', code, handlers,resume) : await (LOCAL ? joinLocal : joinPeer)(code, handlers);
     N.lastFarm = null; N.hostId = null; N.mode = 'guest'; N.code = code; N.myId = N.tr.id;
     let timer;
     try {
@@ -562,6 +580,7 @@ export async function joinRoom(code) {
     } finally { clearTimeout(timer); N.admission=null; }
     N.tPos = 0; N.forcePose=true;
     sendFarm();
+    rememberRoom();
     refreshChip();
     showToast('Conectado a sala ' + code, 'mission');
     return { ok: true, code };
@@ -570,6 +589,7 @@ export async function joinRoom(code) {
 
 export function leave(silent) {
   if (N.mode === 'solo') return;
+  if(!silent)forgetRoom();else rememberRoom();
   endPrank();cancelPrison();usedTickets.clear();
   N.admission?.reject(new Error('Conexão encerrada antes de entrar na sala.'));
   try { send({ t: 'bye', id: N.myId }); } catch (e) { /* ignora */ }
@@ -603,17 +623,23 @@ async function acceptPrank(ticket){
     }
   }finally{checkingTicket=false;}
 }
-const dragonTickets=new Set(),dragonCasts=new Map();
+const dragonTickets=new Map(),dragonCasts=new Map();
 async function acceptDragonGrant(ticket,from,castId){
-  if(!N.code||typeof ticket!=='string'||ticket.length>8192||dragonTickets.has(ticket))return;
-  dragonTickets.add(ticket);setTimeout(()=>dragonTickets.delete(ticket),31000);
+  if(!N.code||typeof ticket!=='string'||ticket.length>8192||typeof castId!=='string')return;
+  const cached=dragonTickets.get(ticket);
+  if(cached){if(cached.done&&N.remotes.has(from))sendTo(from,{t:'dragonAck',castId,count:cached.count,error:cached.error});return;}
+  const entry={done:false};dragonTickets.set(ticket,entry);setTimeout(()=>dragonTickets.delete(ticket),120000);
   const room=N.code,peer=N.myId;
   const result=await api('prank-check',{ticket});
   const d=result.prank;
-  if(result.ok&&d?.command==='dragonfire'&&d.room===room&&d.peer===peer&&N.code===room&&N.myId===peer){
-    const count=receiveDragonBreath(d,ticket);if(count)sendFarm();
-    if(typeof castId==='string'&&N.remotes.has(from))sendTo(from,{t:'dragonAck',castId,count});
+  if(N.code!==room||N.myId!==peer)return;
+  if(result.ok&&d?.command==='dragonfire'&&d.room===room&&d.peer===peer){
+    entry.count=receiveDragonBreath(d,ticket);if(entry.count){N.lastFarm=null;sendFarm();}entry.done=true;
+  }else{
+    if(!result.status||result.status>=500||result.status===429){dragonTickets.delete(ticket);return;}
+    entry.done=true;entry.count=0;entry.error=result.error||'Autorização inválida.';
   }
+  if(N.remotes.has(from))sendTo(from,{t:'dragonAck',castId,count:entry.count,error:entry.error});
 }
 export async function requestRoomAdmin(action){
   if((N.code?.startsWith('1')&&Object.hasOwn(prankNames,action.command))||['prison','prisonRelease'].includes(action.command)){
@@ -690,6 +716,8 @@ export function openMultiplayer() {
       const status = t => { msg.textContent = t; };
       if (N.mode === 'solo' || N.mode === 'joining') {
         const list = el('div', 'list');
+        const prior=lastRoom();
+        if(prior)list.append(row({title:'Reconectar à última sala',desc:prior.code+(prior.role==='host'?' · anfitrião (reabre o mesmo código se a sala fechou)':' · convidado'),buttons:[{label:'Reconectar',onClick:async()=>{status('Reconectando...');const r=await reconnectRoom();if(!r.ok){status(r.error);return 'keep';}play('mission');openMultiplayer();return 'keep';}},{label:'Esquecer',onClick:()=>{forgetRoom();openMultiplayer();return 'keep';}}]}));
         list.append(row({
           title: 'Criar sala', desc: 'Voce vira o host. Gera um codigo para seus amigos entrarem. Cada amigo ganha uma fazenda ao lado da cidade.',
           buttons: [{ label: 'Criar sala', onClick: async () => { status('Criando sala...'); const r = await hostRoom(); if (!r.ok) { status(r.error); play('error'); return 'keep'; } play('mission'); openMultiplayer(); return 'keep'; } }]
@@ -762,9 +790,8 @@ export function initNet(sceneRef, cameraRef, getNick, worldRef) {
   world.dragonBreathTarget=(x,z)=>{
     for(const r of N.remotes.values()){
       const off=SLOT_OFFSET[r.slot],px=x-off.x,pz=z-off.z;
-      if(!onParcel(px,pz,r.farm.island.visible))continue;
       const rows=(r.snap?.p||[]).filter(p=>p[1]&&p[3]!=='dragonfire'&&typeof p[8]==='string'&&Math.hypot(p[5]-px,p[6]-pz)<=6).sort((a,b)=>Math.hypot(a[5]-px,a[6]-pz)-Math.hypot(b[5]-px,b[6]-pz)).slice(0,32);
-      if(!rows.length)return null;
+      if(!rows.length)continue;
       return {id:r.id,nick:r.nick,room:N.code,x:rows[0][5]+off.x,z:rows[0][6]+off.z,localX:rows[0][5],localZ:rows[0][6],plots:rows.map(p=>[p[0],p[1],p[8]])};
     }
     return null;
@@ -775,12 +802,15 @@ export function initNet(sceneRef, cameraRef, getNick, worldRef) {
     if(!result.ok)return result;
     if(!N.tr||N.code!==target.room||!N.remotes.has(target.id))return {ok:false,error:'Amigo desconectado.'};
     const castId=crypto.randomUUID();dragonCasts.set(castId,{peer:target.id,nick:target.nick});
-    setTimeout(()=>{if(dragonCasts.delete(castId)&&N.code===target.room)showToast('O amigo ainda não confirmou o sopro.','info');},25000);
-    sendTo(target.id,{t:'dragonGrant',ticket:result.ticket,castId});return {ok:true};
+    const packet=()=>({t:'dragonGrant',ticket:result.ticket,castId});
+    sendTo(target.id,packet());
+    for(const delay of [2500,6500,12000,20000])setTimeout(()=>{if(dragonCasts.has(castId)&&N.code===target.room&&N.remotes.has(target.id))sendTo(target.id,packet());},delay);
+    setTimeout(()=>{if(dragonCasts.delete(castId)&&N.code===target.room)showToast('O amigo não confirmou o sopro. Verifique se ele atualizou o jogo.','info');},29000);
+    return {ok:true};
   };
   bus.on('dragonfire',data=>{if(N.tr){send({t:'dragonfire',id:N.myId,...data});sendFarm();}});
   bus.on('irrigate', data => { if (N.tr) send({t:'spray',id:N.myId,...data}); });
-  addEventListener('beforeunload', () => leave(true));
+  addEventListener('pagehide',()=>{rememberRoom();if(N.tr?.suspend)N.tr.suspend();else if(N.tr)N.tr.close();});
 }
 
 const tmpDir = new THREE.Vector3(), predicted = new THREE.Vector3();
