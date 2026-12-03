@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import {geo,mat,makeLabel} from './world.js';
 
-const plaster=0xD1D5E9, wood=0x333754, beam=0x656888, trim=0xACFFEB;
-const glass=0x569ABB, slate=0x465DAC, honey=0xDFA94F, terra=0xBF6949;
+const plaster=0xF1E2CF, wood=0x435165, beam=0x798B92, trim=0xB8E1D1;
+const glass=0x659BB8, slate=0x557D9D, honey=0xDFB66B, terra=0xBE8167;
 const box=(g,c,x,y,z,w,h,d)=>part(g,geo('box',w,h,d),c,x,y,z);
 function part(g,shape,color,x,y,z){
   const m=new THREE.Mesh(shape,mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
 }
 function orb(g,c,x,y,z,rx,ry,rz) {
-  const m=part(g,geo('sph',1,10,7),c,x,y,z);m.scale.set(rx,ry,rz);return m;
+  const m=part(g,geo('sph',1,14,10),c,x,y,z);m.scale.set(rx,ry,rz);return m;
 }
 function disk(g,c,x,y,z,r,h,n=18){return part(g,geo('cyl',r,r,h,n),c,x,y,z);}
 function windowBox(g,x,y,z,shutters=true){
@@ -56,7 +56,9 @@ function cottage(scene,world,x,z,{w,d,h,roof,wall=plaster,angle=0,shop,chimney=t
   for(const sx of [-1,1])for(const sz of [-1,1])box(g,beam,sx*(w/2-0.06),h/2+0.42,sz*(d/2-0.06),0.21,h+0.1,0.22);
   box(g,beam,0,h+0.36,0,w+0.15,0.21,d+0.12);
   box(g,beam,0,h+.48,0,w+.4,.28,d+.4);
-  orb(g,glass,0,h+.56,0,w*.49,w*.30,d*.48);
+  orb(g,roof,0,h+.56,0,w*.49,w*.30,d*.48);
+  const roofBand=disk(g,beam,0,h+.48,0,w*.46,.11,32);roofBand.scale.z=d/w;
+  for(const side of [-1,1]){const skylight=orb(g,glass,side*w*.19,h+w*.27+.53,-d*.12,w*.105,.13,d*.19);skylight.rotation.z=-side*.19;}
   for(const side of [-1,1]){
     const panel=box(g,slate,side*w*.38,h+w*.16+.52,0,w*.30,.15,d*.78);
     panel.rotation.z=-side*.35;
@@ -77,6 +79,10 @@ function cottage(scene,world,x,z,{w,d,h,roof,wall=plaster,angle=0,shop,chimney=t
   box(g,0xCAB698,doorX,0.22,front+0.42,1.68,0.22,0.86);
   if(shop){
     const market=shop==='Mercado';
+    for(const side of [-1,1]){box(g,beam,side*(w*.5-.17),2.6,front+.11,.36,.44,.30);orb(g,honey,side*(w*.5-.17),2.6,front+.29,.14,.18,.12);}
+    const emblem=new THREE.Group();emblem.position.set(0,h+w*.30+.58,front*.40);g.add(emblem);
+    if(market){for(let k=0;k<3;k++)orb(emblem,[0xd98e6a,0xf1c36f,0x87b678][k],(k-1)*.32,0,0,.24,.24,.21);}
+    else{orb(emblem,0x83bc72,-.16,.1,0,.17,.34,.10).rotation.z=.5;orb(emblem,0xafd592,.17,.08,0,.18,.31,.10).rotation.z=-.5;}
     awning(g,w+0.29,h+0.13,front,market?terra:slate);
     box(g,beam,0.70,0.81,front+0.74,w*0.57,1.03,0.81);
     box(g,trim,0.70,1.36,front+0.74,w*0.60,0.13,0.90);
