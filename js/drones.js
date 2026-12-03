@@ -27,13 +27,17 @@ export const droneCost = () => D.prices[Math.min(state.drones.length, D.prices.l
 function createDroneModel() {
   const g = new THREE.Group();
   const white = mat(0xE8F0F7, { metalness: 0.4, roughness: 0.4 }), dark = mat(0x2E3A4D, { metalness: 0.5 });
-  const body = new THREE.Mesh(geo('sph', 0.38, 12, 8), mat(0xEDBA69)); body.scale.set(1.03,0.71,1.22); g.add(body); addOutline(body, 0.025);
+  const body = new THREE.Mesh(geo('sph', 0.38, 20, 14), mat(0xEDBA69)); body.scale.set(1.03,0.71,1.22); g.add(body); addOutline(body, 0.025);
   const dome = new THREE.Mesh(geo('sph', 0.26, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x59E6FF, { transparent: true, opacity: 0.65, emissive: 0x59E6FF, emissiveIntensity: 0.4 }));
   dome.position.y = 0.12; g.add(dome);
   const basket = new THREE.Mesh(geo('box', 0.34, 0.12, 0.34), dark); basket.position.y = -0.27; g.add(basket);
   for(const side of [-1,1]) {
     const skid=new THREE.Mesh(geo('box',0.09,0.09,0.68),dark);skid.position.set(side*0.23,-0.33,0);g.add(skid);
     const eye=new THREE.Mesh(geo('sph',0.08,10,6),mat(0x263D4B));eye.position.set(side*0.15,0.04,0.39);g.add(eye);
+  }
+  for(const side of [-1,1]){
+    const vent=new THREE.Mesh(geo('box',.11,.065,.36),white);vent.position.set(side*.35,-.035,0);g.add(vent);
+    for(let i=0;i<3;i++){const rib=new THREE.Mesh(geo('box',.12,.018,.035),dark);rib.position.set(side*.36,-.03,(i-1)*.095);g.add(rib);}
   }
   const rotors = [];
   [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sz]) => {
