@@ -148,8 +148,9 @@ export function cloudField(scene){
         if(a<.007)discard;
         float upstream=lowDetail ? d : density(wp.xz+sunDir*8.);
         float edge=1.-smoothstep(.47,.63,d);
-        float relief=clamp(.48+4.5*(d-upstream)+.54*edge,0.,1.);
-        vec3 ink=mix(base,lit,mix(relief,smoothstep(.24,.8,relief),.24));
+        float relief=clamp(.48+5.1*(d-upstream)+.57*edge,0.,1.);
+        vec3 ink=mix(base,lit,mix(relief,smoothstep(.18,.84,relief),.42));
+        ink+=vec3(.025,.020,.015)*edge*(1.-squall);
         float shelf=front(wp.xz*.0036+wind);
         ink*=1.-squall*(.20+.38*shelf)*smoothstep(.45,.7,d);
         ink+=edge*(frontMix.x*vec3(.13,.21,.23)+frontMix.y*vec3(.14,.05,.18));
