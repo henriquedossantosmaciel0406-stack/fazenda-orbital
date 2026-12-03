@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {spawnSync}=require('node:child_process');
-for(const file of ['js/orbital-prison.js','js/vortex-eye.js','js/main.js','js/net.js','js/ui.js','js/state.js','js/http-relay.js','js/relay.js','js/cloud.js','js/game.js','js/motion-link.js','js/event-showcase.js','js/events.js','js/audio.js','js/effects.js','js/event-signatures.js','js/farm-pranks.js','js/cartoon-art.js','js/botany.js','js/town.js','js/workshop.js','js/actors.js','js/drones.js','js/water.js','js/scenery.js','js/world.js','js/toon.js','js/landscape-paint.js']){
+for(const file of ['js/orbital-prison.js','js/vortex-eye.js','js/main.js','js/net.js','js/ui.js','js/state.js','js/http-relay.js','js/relay.js','js/cloud.js','js/game.js','js/motion-link.js','js/event-showcase.js','js/events.js','js/audio.js','js/effects.js','js/event-signatures.js','js/farm-pranks.js','js/cartoon-art.js','js/botany.js','js/town.js','js/workshop.js','js/actors.js','js/drones.js','js/water.js','js/scenery.js','js/world.js','js/toon.js','js/landscape-paint.js','js/weather.js']){
   const check=spawnSync(process.execPath,['--input-type=module','--check'],{input:fs.readFileSync(path.join(__dirname,file),'utf8'),encoding:'utf8'});
   if(check.status!==0)throw Error('Falha de sintaxe: '+file+'\n'+(check.stderr||check.error));
 }
@@ -9,7 +9,7 @@ for(const file of ['server/http-rooms.cjs','server/pranks.cjs','server/accounts.
   const check=spawnSync(process.execPath,['--check',path.join(__dirname,file)],{encoding:'utf8'});
   if(check.status!==0)throw Error('Falha de sintaxe: '+file+'\n'+(check.stderr||check.error));
 }
-console.info('Missão orbital, eventos cinematográficos, dragão e reconexão: sintaxe verificada.');
+console.info('Cartoon 3.0, eventos, missões e multiplayer: sintaxe verificada.');
 if(process.env.VERCEL_ENV==='production'&&(!(process.env.UPSTASH_REDIS_REST_URL||process.env.KV_REST_API_URL)||!(process.env.UPSTASH_REDIS_REST_TOKEN||process.env.KV_REST_API_TOKEN))){
   throw new Error('Conecte o Upstash Redis ao ambiente Production antes de publicar o jogo.');
 }
