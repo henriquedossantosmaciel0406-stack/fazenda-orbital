@@ -1,7 +1,7 @@
 // Acabamentos específicos de cada máquina, agrupados com a estrutura estática.
 import * as THREE from 'three';
 import { geo, mat } from './world.js';
-const copper=0xBF7251, cream=0xFFE6AD, ink=0x344A51, jade=0x48B79A, blue=0x729EB9;
+const copper=0xB97E60, cream=0xEFE1C8, ink=0x394F61, jade=0x70BDA8, blue=0x779CB7;
 export function finishStructure(g,type) {
   function piece(shape,color,x,y,z){ const m=new THREE.Mesh(shape,mat(color)); m.position.set(x,y,z);g.add(m);return m; }
   const box=(x,y,z,w,h,d,c)=>piece(geo('box',w,h,d),c,x,y,z);
@@ -11,6 +11,10 @@ export function finishStructure(g,type) {
   function dial(x,y,z,r){
     const gauge=tube(x,y,z,r,0.10,cream);gauge.rotation.x=Math.PI/2;
     const pointer=box(x+r*0.12,y+r*0.12,z+0.06,r*0.15,r*0.92,0.04,copper);pointer.rotation.z=-0.65;
+  }
+  if(['rain','battery','silo','lab','factory','tower','reactor','station','sprinkler','drip','rotary','cloud','solarPanel'].includes(type)){
+    const r={lab:1.9,factory:2,reactor:1.2,silo:1.3,tower:.8,solarPanel:.8,rain:.8,battery:.8,station:.6,sprinkler:.36,drip:.32,rotary:.42,cloud:.4}[type];
+    for(const s of [-1,1])box(s*r*.78,.12,0,.19,.19,r*.8,ink);
   }
   switch(type){
     case 'rain':
