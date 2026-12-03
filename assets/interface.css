@@ -90,3 +90,17 @@
 @media(max-width:600px){.daily-track{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.daily-day:last-child{grid-column:span 2}.grove-detail p,.grove-learn{grid-column:1/-1}.daily-sky{min-height:84px}}
 .technique-map{grid-template-columns:repeat(2,minmax(0,1fr))}
 .technique-map .grove-lane{grid-template-rows:auto repeat(2,52px)}
+
+/* Cartoon 3.0: interface em painéis pixel. */
+#app {--frame:#18283a;--plate:#294454;--metal:#839fa9;--edge:inset 0 2px #8ca8ad,inset 0 -3px #172c3c,3px 3px var(--frame)}
+#app :is(.menu-card,.panel,.hud-card,#objective,#slotName,#prompt,#buildHint) {border-color:#78969d;background-color:#1e3547}
+#app .shop-item {border-bottom:1px solid #52717d;background-color:#263f50}
+#app .shop-item:nth-child(even){background-color:#2b4656}
+#app :is(.shop-item,.inv-item,.slot) {transition:background-color .12s,border-color .12s}
+#app :is(.shop-item,.inv-item):hover {border-color:#a9cbb5;background-color:#355263}
+#app :is(.shop-item .head,.modal-head h3,.section) {color:#f5e7bd}
+#app .slot.active{border-color:#f5d18c;box-shadow:inset 0 2px #ffdd94,inset 0 -3px #77664d}
+#app .product-image{background-color:#203744;border:1px solid #719096}
+#app .shop-item small {color:#c2d6d9}
+#app .tab.active,#app .seg button.active {background-color:#4c746e;color:#fff4d9}
+@media(prefers-reduced-motion:reduce){#app :is(.shop-item,.inv-item,.slot){transition:none}}
