@@ -24,10 +24,11 @@ export function meadowPaint() {
     const wash=Math.sin(x+Math.cos(2*y))+.7*Math.cos(2*y+.9*Math.sin(2*x))+.28*Math.sin(3*x-y);
     const fine=.12*Math.sin(19*x+3*Math.cos(12*y))+.09*Math.cos(23*y+8*x);
     const n=Math.max(0,Math.min(1,(wash+fine+1.8)/3.6));
-    const r=Math.round(117+36*n),g=Math.round(175+31*n),b=Math.round(103+19*n);
+    const brush=.5+.5*Math.sin(32*x+Math.sin(17*y)*2)*Math.cos(23*y);
+    const r=Math.round(102+40*n+brush*5),g=Math.round(156+36*n+brush*4),b=Math.round(91+24*n+brush*3);
     return (r<<16)|(g<<8)|b;
   });
-  texture.repeat.set(12,12);
+  texture.repeat.set(10,10);
   return texture;
 }
 
