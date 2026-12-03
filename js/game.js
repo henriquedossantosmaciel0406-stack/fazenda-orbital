@@ -36,8 +36,8 @@ import { initDrones, updateDrones, buyDrone, droneCost, openDronePanel } from '.
 const COUNT_MAX = { solarPanel: CONFIG.structures.solarPanel.max, rain: 4, battery: 3, silo: 3, lab: 1, factory: 1, tower: 1, reactor: 2, station: 1, sprinkler: 6, drip: 6, rotary: 4, cloud: 2 };
 const UPG_MAX = { solarPanel: 3, rain: 3, battery: 3, silo: 3, lab: 3, factory: 3, tower: 2, reactor: 3, station: 2, sprinkler: 3, drip: 3, rotary: 3, cloud: 3 };
 const NIGHT = new THREE.Color(0x2B2E5A), DAYC = new THREE.Color(0x7CD0FF);
-const SOIL_COL = { farm: 0x6B4429, island: 0x4A3A78, tower: 0x5A5F6A };
-const BORDER_COL = { farm: 0xB98A5C, island: 0x7E6BD0, tower: 0x4FE3C1 };
+const SOIL_COL = { farm: 0x805538, island: 0x59477D, tower: 0x5E6C79 };
+const BORDER_COL = { farm: 0xC49B70, island: 0x9480CB, tower: 0x83C5B6 };
 const SPAWN_CULL = 120; // distancia (m) para ocultar canteiros e arvores
 
 // ---------- Estado de modulo ----------
@@ -86,6 +86,7 @@ export function plotGeometry(kind) {
       const soil = new THREE.Mesh(geo('box', 3.4, 0.4, 3.4), mat(SOIL_COL[kind]));
       border.position.y = 0.12; soil.position.y = 0.2;
       tmp.add(border, soil);
+      for(const x of [-1.72,1.72])for(const z of [-1.72,1.72]){const cap=new THREE.Mesh(geo('box',.23,.10,.23),mat(kind==='farm'?0xE4C29A:0xC4B8E0));cap.position.set(x,.44,z);tmp.add(cap);}
       for (let i=0;i<5;i++) {
         const ridge=new THREE.Mesh(geo('cyl',0.065,0.065,2.96,6),mat(kind==='island'?0x77659C:0x956143));
         ridge.rotation.x=Math.PI/2;ridge.position.set((i-2)*0.61,0.39,0);tmp.add(ridge);
@@ -273,7 +274,8 @@ function updatePlots(dt, t) {
       const gg = p.progress / crop.growTime;
       const key = p.crop + ':' + Math.min(5, Math.floor(gg * 5)) + (gg >= 1 ? 'r' : '') + (p.sick ? 's' : '') + (p.mutation ? ':' + p.mutation : '');
       if (p.dirty || key !== p.stageKey) { p.stageKey = key; p.dirty = false; buildCrop(p); }
-      p.plant.rotation.z = Math.sin(t*1.45+i*2.4)*0.024;
+      p.plant.rotation.z = Math.sin(t*1.45+i*2.4)*0.026;
+      p.plant.rotation.x = Math.cos(t*.93+i*1.7)*0.016;
       if (p.glowMesh) { p.glowMesh.position.y = p.top + 0.35 + Math.sin(t * 3 + i) * 0.08; p.glowMesh.rotation.y += dt * 2; }
       if (p.aura) { const a = t * 1.6 + i; p.aura.position.set(Math.cos(a) * 0.8, p.top * 0.6 + Math.sin(t * 2 + i) * 0.2, Math.sin(a) * 0.8); p.aura.rotation.y += dt * 3; }
     } else if (p.dirty) { p.dirty = false; p.stageKey = ''; buildCrop(p); }
@@ -361,7 +363,7 @@ function updateTrees(dt, t) {
       if (k >= 1) { inst.build = -1; inst.group.scale.setScalar(1); }
     }
     // balanco suave das copas e brilho de maturidade
-    if (d.progress >= def.growTime) inst.group.rotation.z = Math.sin(t * 0.8 + i) * 0.012;
+    if (d.progress >= def.growTime && inst.group.visible) {inst.group.rotation.z = Math.sin(t * 0.8 + i) * 0.012;inst.group.rotation.x=Math.cos(t*.63+i*1.9)*.008;}
   }
 }
 
