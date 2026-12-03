@@ -27,8 +27,8 @@ export function applyWind(material, amp = 0.12, speed = 1.6) {
 }
 
 const SKY = {
-  dayTop: new THREE.Color(0x568EDB), dayHor: new THREE.Color(0xBDE9FF),
-  nightTop: new THREE.Color(0x070A24), nightHor: new THREE.Color(0x2A2D63),
+  dayTop: new THREE.Color(0x629DDC), dayHor: new THREE.Color(0xD0EDFA),
+  nightTop: new THREE.Color(0x151A37), nightHor: new THREE.Color(0x3B4C76),
   dusk: new THREE.Color(0xFF9A66), twilight:new THREE.Color(0x907EBA), peach:new THREE.Color(0xFAC3A2)
 };
 
@@ -90,6 +90,7 @@ export function initScenery(scene, camera, world) {
         vec3 c = mix(uHor, uTop, pow(h, 0.55));
         float s = max(dot(normalize(vD), normalize(uSun)), 0.0);
         c = mix(c, uGlow, uGlowAmt * pow(s, 3.0) * (1.0 - h * 0.6));
+        c += vec3(.035,.026,.016)*pow(s,18.)*(1.-h*.4);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -144,7 +145,7 @@ export function initScenery(scene, camera, world) {
   })();
   const flowerMat = applyWind(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toonGradient, vertexColors: true }), 0.35, 1.9);
   flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, 420);
-  const fcols = [0xFF6FA5, 0xFFD166, 0xFFFFFF, 0xB26BFF, 0x59E6FF, 0xFF8A4C];
+  const fcols = [0xEAA3B4, 0xF2D38C, 0xF4EAD8, 0xAA99DE, 0x91D9D1, 0xE7AA82];
   n = 0; guard = 0;
   while (n < 420 && guard++ < 4000) {
     const x = (rnd() - 0.5) * 230, z = (rnd() - 0.5) * 230;
@@ -160,7 +161,7 @@ export function initScenery(scene, camera, world) {
   const patchGeo = new THREE.CircleGeometry(1, 14); patchGeo.rotateX(-Math.PI / 2);
   patches = new THREE.InstancedMesh(patchGeo, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toonGradient }), 70);
   n = 0; guard = 0;
-  const pc = [0x68BC4E, 0x84D664, 0x5BAE4A, 0x90DA6A];
+  const pc = [0x79A965, 0x91BE77, 0x6F9C61, 0x9AC37A];
   while (n < 70 && guard++ < 1500) {
     const x = (rnd() - 0.5) * 226, z = (rnd() - 0.5) * 226;
     if (keep(x, z) || Math.abs(x) < 9) continue;
