@@ -578,7 +578,7 @@ export function openSettings() {
       body.append(q, el('p','hint',{
         baixa:'Desempenho: resolução reduzida, céu simplificado, sem sombras ou contornos.',
         media:'Equilibrado: nuvens, planeta, contornos e sombras de 1024 px.',
-        alta:'Detalhado: planeta com anéis, 500 estrelas à noite, sombras suaves de 2048 px e mais partículas.'
+        alta:'Detalhado: sombras de contato, 500 estrelas à noite, sombras de 2048 px, folhas ao vento e mais partículas. F8 mostra diagnóstico de FPS.'
       }[state.settings.quality]));
       const scare=el('div','setting');scare.append(el('span',null,'Susto do Vórtice Violeta'));
       const toggle=el('button',state.settings.vortexScare!==false?'active':'',state.settings.vortexScare!==false?'Ativado':'Desativado');toggle.type='button';toggle.setAttribute('aria-pressed',String(state.settings.vortexScare!==false));
