@@ -9,7 +9,7 @@ function piece(group,shape,color,x,y,z,sx=1,sy=1,sz=1) {
   const mesh=new THREE.Mesh(shape,mat(color)); mesh.scale.set(sx,sy,sz);
   mesh.position.set(x,y,z); mesh.castShadow=true; group.add(mesh); return mesh;
 }
-const oval=(g,c,x,y,z,w,h,d)=>piece(g,geo('sph',1,12,9),c,x,y,z,w,h,d);
+const oval=(g,c,x,y,z,w,h,d)=>piece(g,geo('sph',1,16,12),c,x,y,z,w,h,d);
 function pivot(parent,x,y,z) {const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);return g;}
 function eyes(g,y,z,separation,r) {
   for(const side of [-1,1]) {
@@ -70,6 +70,8 @@ export function makeFarmer(seed) {
 export function animateFarmer(root,t,walk,air=0){
   const {rig,head,arms,legs}=root.userData.pose,step=Math.sin(t*9)*walk;
   rig.position.y=0.013*Math.sin(t*2.3)+0.045*Math.abs(step);
+  rig.rotation.z=.035*Math.sin(t*9)*walk;
+  head.rotation.y=.055*Math.sin(t*1.35)*(1-walk);
   head.rotation.z=0.035*Math.sin(t*2.3)*(1-walk);
   for(let i=0;i<2;i++){
     const s=i?1:-1;arms[i].rotation.x=s*step*0.53-air*0.38;legs[i].rotation.x=-s*step*0.63+air*0.23;
@@ -261,8 +263,10 @@ export function followPet(pet,owner,dt,t,world){
     data.body.rotation.x=.24*pace*Math.cos(t*12);
     data.head.position.y=anatomies.rabbit.head[1]+.016*idle*Math.sin(t*10);
   }else if(data.type==='fox'){
-    data.head.rotation.y=.17*Math.sin(t*4);
+    data.head.rotation.y=.12*Math.sin(t*(2+pace*2));
+    data.head.rotation.z=.055*idle*Math.sin(t*2.1);
     data.tail.rotation.x=.23+.14*pace*Math.cos(t*12);
+    data.body.rotation.x=.045*pace*Math.cos(t*12);
   }else if(data.type==='turtle'){
     data.body.rotation.z=.095*pace*step;
     data.head.position.z=.38+.045*Math.sin(t*2);
