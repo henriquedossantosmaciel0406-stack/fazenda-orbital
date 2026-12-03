@@ -47,7 +47,7 @@ function tools(parent,kind='blade') {
     const m=part(geo('cyl',taper,1,1,6),color,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,dir.length(),r);
     m.quaternion.setFromUnitVectors(up,dir.normalize()); return m;
   }
-  const oval=(x,y,z,w,h,d,c)=>part(geo('sph',1,10,7),c,x,y,z,w,h,d);
+  const oval=(x,y,z,w,h,d,c)=>part(geo('sph',1,14,10),c,x,y,z,w,h,d);
   const gem=(x,y,z,w,h,d,c)=>part(geo('oct',1,0),c,x,y,z,w,h,d);
   return {part,leaf,rod,oval,gem};
 }
@@ -444,7 +444,9 @@ export function fillTree(P,type,g,fruits) {
         }
       }else if(ice) { const crystal=gem(x,y+0.25,z,w,depth,w,tint); crystal.rotation.z=-dx*0.35; crystal.rotation.x=dz*0.35; }
       else {
-        const canopy=part(geo('ico',1,1),tint,x,y+0.32,z,w,depth,w*0.87); canopy.rotation.y=a;
+        const canopy=part(geo('sph',1,14,10),tint,x,y+0.32,z,w,depth,w*0.87); canopy.rotation.y=a;
+        // Rounded overlapping crown lobes are part of the same cached mesh.
+        for(let k=0;k<3;k++){const p=a+k*2.094;oval(x+Math.sin(p)*w*.48,y+.32+depth*.21,z+Math.cos(p)*w*.43,w*.65,depth*.64,w*.61,blend(tint,k===1?0xe7eeb4:0x4b835a,k===1?.16:.10));}
         for(let j=0;j<3;j++) leaf(x,y+0.32+depth*0.64,z,a+j*2.1,w*1.23,0.21,0.28,blend(tint,0xffe390,0.21));
       }
       if(type==='cherry') {
@@ -459,7 +461,7 @@ export function fillTree(P,type,g,fruits) {
   }
   if(!palm && type!=='starfruit') {
     if(ice) gem(lean,h+0.72,0,0.51,1.21,0.51,def.crown);
-    else part(geo('ico',1,1),def.crown,lean,h+0.61,0,w*1.45,depth*1.21,w*1.4);
+    else part(geo('sph',1,16,12),def.crown,lean,h+0.61,0,w*1.45,depth*1.21,w*1.4);
   }
   if(type==='peach'||type==='orange'||type==='apple'){
     const bloom=type==='peach'?0xFCC7C1:type==='orange'?0xFFF0CB:0xFFE4D4;
