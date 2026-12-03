@@ -5,7 +5,7 @@ import {CANS,canLevel,canEfficiency} from './gear.js';
 import {companion} from './actors.js';
 import {createWateringCan} from './watering-can.js';
 import { initWater, updateWater, waterJet } from './water.js';
-import { fillCrop, fillTree, varySpecimen } from './botany.js';
+import { fillCrop, fillTree, fillTreeLOD, varySpecimen } from './botany.js';
 // Orquestrador do jogo: canteiros, mutacoes, arvores, terreno, irrigadores, interacao, lojas, mercado,
 // construcao, recursos, dia/noite e visitantes. Os sistemas (drones, pesquisa, contratos, eventos)
 // recebem apenas as APIs necessarias, sem importacao circular.
@@ -293,9 +293,24 @@ function buildTree(inst) {
   const g = Math.min(1, data.progress / d.growTime);
   inst.group.clear();
   const geom = cachedMerged('tree:' + inst.stageKey, tmp => fillTree(tmp, data.type, g >= 1 ? 1 : Math.floor(g * 5) / 5 + 0.1, data.fruits));
-  if (geom) { const m = new THREE.Mesh(geom, vcMat); m.castShadow = true; m.receiveShadow = true; varySpecimen(m,data.x,data.z); inst.group.add(m); addOutline(m); }
+  inst.detail=null;inst.simple=null;inst.far=false;
+  if (geom) { const m = new THREE.Mesh(geom, vcMat); m.castShadow = true; m.receiveShadow = true; varySpecimen(m,data.x,data.z); inst.group.add(m); addOutline(m); inst.detail=m; }
+  updateTreeLOD(inst);
 }
 
+function updateTreeLOD(inst){
+  const data=inst.data,d=CONFIG.trees[data.type],q=state.settings.quality;
+  const distance=Math.hypot(camera.position.x-data.x,camera.position.z-data.z),threshold=q==='baixa'?22:q==='alta'?54:36;
+  const far=distance>(inst.far?threshold-5:threshold+5);
+  if(!inst.detail||far===inst.far)return;
+  if(far&&!inst.simple){
+    const stage=treeStage(d,data);
+    const geom=cachedMerged('tree-lod:'+data.type+':'+stage,tmp=>fillTreeLOD(tmp,data.type,stage>=5?1:stage/5+.1));
+    if(!geom)return;
+    const m=new THREE.Mesh(geom,vcMat);m.castShadow=false;m.receiveShadow=true;varySpecimen(m,data.x,data.z);inst.group.add(m);inst.simple=m;
+  }
+  inst.far=far;inst.detail.visible=!far;if(inst.simple)inst.simple.visible=far;
+}
 function createTreeInstance(data, animate) {
   data.fruits=Math.min(CONFIG.trees[data.type].maxFruits,Math.max(0,Math.ceil(data.fruits||0)));
   data.claimedBy = 0;
@@ -1316,7 +1331,7 @@ function cullFar() {
     const dx = p.x - c.x, dz = p.z - c.z;
     p.group.visible = dx * dx + dz * dz < lim;
   }
-  for (let i = 0; i < trees.length; i++) { const d = trees[i].data, dx = d.x - c.x, dz = d.z - c.z; trees[i].group.visible = dx * dx + dz * dz < lim; }
+  for (let i = 0; i < trees.length; i++) { const inst=trees[i],d=inst.data,dx=d.x-c.x,dz=d.z-c.z;inst.group.visible=dx*dx+dz*dz<lim;if(inst.group.visible)updateTreeLOD(inst); }
   for (let i = 0; i < instances.length; i++) { const d = instances[i].data, dx = d.x - c.x, dz = d.z - c.z; instances[i].group.visible = dx * dx + dz * dz < lim * 1.4; }
 }
 
