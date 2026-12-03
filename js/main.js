@@ -21,6 +21,7 @@ import { restoreEventVisuals } from './events.js';
 import { setEffectsQuality } from './effects.js';
 import {setFieldQuality} from './scenery.js';
 import { setOutlines } from './toon.js';
+import {initArt,setArtQuality,updateArt} from './cartoon-art.js';
 
 const canvas = document.getElementById('game');
 const dprNative = devicePixelRatio || 1;
@@ -67,6 +68,7 @@ restoreEventVisuals();
 initVortex(scene,camera);
 initEventShowcase(scene,camera,world);
 initSignatureScenes(scene,camera,world);
+initArt(scene,camera,world);
 
 // ---------- Qualidade e resolucao dinamica ----------
 const profiles = {
@@ -87,6 +89,7 @@ function applyQuality() {
   setEffectsQuality(q);
   setFieldQuality(q);
   setOutlines(q !== 'baixa');
+  setArtQuality(q);
   const sun = world.sun;
   const preset=profile();
   renderer.shadowMap.enabled = sun.castShadow = !!preset.shadow;
@@ -162,7 +165,8 @@ renderer.setAnimationLoop(() => {
   updateVortex(dt);
   updateEventShowcase(dt,renderer);
   updateSignatureScenes(dt);
-  if (++frame % 3 === 0) renderer.shadowMap.needsUpdate = true;
+  updateArt(dt,renderer,ema,resScale);
+  if (++frame % (state.settings.quality==='alta'?2:4) === 0) renderer.shadowMap.needsUpdate = true;
   if(!renderPrison(renderer,camera.aspect)){renderer.render(scene,camera);if(!renderPrankShot(renderer,ema))renderSignatureShot(renderer,ema);}
 
   // Resolucao dinamica: se o FPS cair, reduz a nitidez; se sobrar folga, devolve aos poucos.
