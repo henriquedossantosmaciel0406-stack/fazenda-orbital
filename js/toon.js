@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 // Quatro faixas de luz, com sombras coloridas e meio-tom mais rico.
-const ramp = new Uint8Array([106, 160, 213, 255]);
+const ramp = new Uint8Array([116, 170, 220, 255]);
 export const toonGradient = new THREE.DataTexture(ramp, 4, 1, THREE.RedFormat);
 toonGradient.minFilter = toonGradient.magFilter = THREE.NearestFilter;
 toonGradient.generateMipmaps = false;
@@ -13,12 +13,12 @@ const hsl = {};
 export function cartoonColor(hex) {
   const c = new THREE.Color(hex);
   c.getHSL(hsl);
-  c.setHSL(hsl.h, Math.min(1, hsl.s * 1.14 + 0.035), Math.min(0.92, hsl.l * 1.035 + 0.012));
+  c.setHSL(hsl.h, Math.min(0.93, hsl.s * 1.08 + 0.02), Math.min(0.94, hsl.l * 1.035 + 0.016));
   return c;
 }
 
 // Contorno: material escuro desenhado por tras (BackSide) em uma copia inflada da malha
-export const outlineMat = new THREE.MeshBasicMaterial({ color: 0x24153A, side: THREE.BackSide });
+export const outlineMat = new THREE.MeshBasicMaterial({ color: 0x34404F, side: THREE.BackSide });
 let outlinesOn = true;
 export function setOutlines(on) { outlinesOn = on; outlineMat.visible = on; }
 export const outlinesEnabled = () => outlinesOn;
@@ -59,7 +59,7 @@ export function addOutline(mesh, thickness) {
   if (!geom.boundingSphere) geom.computeBoundingSphere();
   const r = geom.boundingSphere.radius;
   if (r > 45) return null; // terreno enorme: sem contorno
-  const t = thickness || THREE.MathUtils.clamp(0.028 + r * 0.011, 0.03, 0.13);
+  const t = thickness || THREE.MathUtils.clamp(0.021 + r * 0.009, 0.024, 0.10);
   let og = outlineCache.get(geom);
   if (!og) { og = inflated(geom, t); outlineCache.set(geom, og); }
   const o = new THREE.Mesh(og, outlineMat);
