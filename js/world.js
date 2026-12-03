@@ -474,13 +474,14 @@ export function createWorld(scene,rank=0) {
       float coast=max(abs(seaXZ.x),abs(seaXZ.y))-120.;
       float shelf=1.-smoothstep(0.,22.,max(coast,0.));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.033,.21,.35),.49*(1.-shelf));
-      diffuseColor.rgb+=vec3(.22,.31,.29)*glint+vec3(.035,.13,.09)*shelf;`);
+      float foam=(1.-smoothstep(.1,2.6,abs(coast-1.5-.7*sin(seaXZ.x*.24+seaTime*.6))))*smoothstep(.45,.8,swell);
+      diffuseColor.rgb+=vec3(.18,.26,.25)*glint+vec3(.035,.13,.09)*shelf+vec3(.18,.23,.21)*foam;`);
   };
   water.rotation.x = -Math.PI / 2; water.position.y = -6; scene.add(water);
   world.water = water;
 
   // --- Estrada ---
-  const road = M(geo('box', 14, 0.08, 236), mat(0x9A8F7A, { roughness: 0.95, flatShading: false }));
+  const road = M(geo('box', 14, 0.08, 236), mat(0xB2A48B, { roughness: 0.95, flatShading: false }));
   road.position.set(0, 0.04, 0); road.receiveShadow = true; scene.add(road);
   const dashGeo = geo('box', 0.4, 0.02, 3);
   const dashes = new THREE.InstancedMesh(dashGeo, glow(0xFFE9A0), 40);
@@ -496,7 +497,7 @@ export function createWorld(scene,rank=0) {
   // --- Solo da fazenda e area de plantio ---
   const soil = M(geo('box', 40, 0.2, 44), mat(destination.soil, { roughness: 1, flatShading: false }));
   soil.position.set(-32, 0.1, -24.5); soil.receiveShadow = true; scene.add(soil);
-  const plaza = M(geo('box', 48, 0.16, 42), mat(0xABC085, { roughness: 0.9, flatShading: false }));
+  const plaza = M(geo('box', 48, 0.16, 42), mat(0xA9BE89, { roughness: 0.9, flatShading: false }));
   plaza.position.set(30, 0.08, 25); plaza.receiveShadow = true; scene.add(plaza);
 
   // Slots de canteiros: 12 da fazenda (mesmas posicoes do jogo original)
