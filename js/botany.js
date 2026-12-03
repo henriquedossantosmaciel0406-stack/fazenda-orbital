@@ -492,3 +492,27 @@ export function fillTree(P,type,g,fruits) {
     addRipeFruit(group,type,anchor,angle,i);
   }
 }
+
+// Silhueta distante: preserva o tipo e a altura, sem flores, raízes e
+// pequenos detalhes que ocupam poucos pixels. Malhas compartilham o cache.
+export function fillTreeLOD(P,type,g){
+  const def=CONFIG.trees[type],d=crowns[type],root=new THREE.Group();P.add(root);
+  root.scale.setScalar(.22+.78*g);
+  const {part,oval,rod,leaf,gem}=tools(root);
+  const [n,r,h,w,depth]=d,palm=type==='coconut',ice=type==='crystaltree',lean=palm?.56:type==='peach'?-.33:.12;
+  const bark=ice?0xa5d3de:palm?0xba8860:type==='cherry'?0x754860:0x855637;
+  rod([0,0,0],[lean,h,0],.22,bark);
+  if(palm){
+    for(let i=0;i<6;i++)leaf(lean,h,0,i*TAU/6,2.1,.42,.15,def.crown);
+  }else if(ice){
+    for(let i=0;i<4;i++){const a=i*TAU/4;gem(lean+Math.sin(a)*r,h+.22,Math.cos(a)*r,w,depth,w,def.crown);}
+    gem(lean,h+.72,0,.51,1.21,.51,def.crown);
+  }else{
+    const canopyW=Math.max(.65,w),canopyH=Math.max(.45,depth);
+    for(let i=0;i<Math.min(5,n);i++){
+      const a=i*TAU/Math.min(5,n);
+      part(geo('ico',1,1),blend(def.crown,i%2?0xe6efb4:0x3e7652,.16),lean+Math.sin(a)*r*.88,h+.3,Math.cos(a)*r*.88,canopyW*1.15,canopyH,canopyW);
+    }
+    part(geo('ico',1,1),def.crown,lean,h+.60,0,canopyW*1.4,canopyH*1.15,canopyW*1.4);
+  }
+}
