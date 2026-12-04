@@ -12,7 +12,7 @@ const dummy=new THREE.Object3D(),v=new THREE.Vector3(),target=new THREE.Vector3(
 const shot=new THREE.PerspectiveCamera(52,1,.1,700);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),tau=Math.PI*2;
 const colors={ice:0xb4e7ff,cyan:0x56d5e7,purple:0x9f73e8,gold:0xffc36d,pink:0xf49bc0,green:0x85d7a7};
-const featured=new Set(['frostfront','lenticular','solstice','aurora','solar','festival','meteor','merchant']);
+const featured=new Set(['frostfront','solstice','aurora','solar','festival','meteor','merchant']);
 function material(color,glow=false,opacity=1){
   return glow?new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity>=1,fog:false}):new THREE.MeshToonMaterial({color,gradientMap:toonGradient,transparent:opacity<1,opacity,depthWrite:opacity>=1});
 }
@@ -52,13 +52,6 @@ function build(id){
     radius=19;alt=15;
     add(oct(.65),material(0x925be0,true,.75),65,(o,i,t)=>{const a=i*2.4+t*.42,r=4+seed(i,.53)*14;o.position.set(Math.cos(a)*r,3+((i*.81+t*1.1)%21),Math.sin(a)*r);o.rotation.set(t*.6,i,t*.4);o.scale.setScalar(.45+seed(i,.7));});
     for(let i=0;i<3;i++){const r=ring(g,5+i*4,.06,0x9b5ee7,0,2+i*4,0,.23);r.rotation.x=Math.PI/2;updates.push(t=>{r.rotation.z=t*.22+i;r.scale.setScalar(1+.1*Math.sin(t+i));});}
-  }else if(id==='lenticular'){
-    radius=34;alt=22;
-    for(let i=0;i<5;i++){
-      const c=new THREE.Group();g.add(c);c.position.set((i-2)*13,18+Math.sin(i)*3,-i*4);
-      for(let j=0;j<4;j++){const m=mesh(c,new THREE.SphereGeometry(1,32,16),material([0xe6bcd0,0xf6dbd0,0xb6dbe7,0xf1eee8][j]),0,j*.95,0);m.scale.set(12-j*2.1,1.7,6.5-j*1.1);}
-      updates.push(t=>{c.position.x=(i-2)*13+Math.sin(t*.18+i)*2;c.rotation.y=.11*Math.sin(t*.25+i);});
-    }
   }else if(id==='pollen'){
     radius=10;alt=3;
     const bees=new THREE.Group();g.add(bees);
@@ -159,12 +152,13 @@ function where(id,a,point){
     const p=id==='merchant'?world.wagon?.position:world.marketPosition;a.g.position.set(p?.x??cam.position.x,0,p?.z??cam.position.z);return;
   }
   cam.getWorldDirection(dir);dir.y=0;if(dir.lengthSq()<.01)dir.set(0,0,-1);else dir.normalize();
-  const distance=['lenticular','aurora','solstice','solar','tempest','rainbow'].includes(id)?50:13;
+  const distance=['aurora','solstice','solar','tempest','rainbow'].includes(id)?50:13;
   a.g.position.copy(cam.position).addScaledVector(dir,distance);a.g.position.y=0;
-  if(['rainbow','solstice','lenticular','aurora'].includes(id))a.g.rotation.y=Math.atan2(dir.x,dir.z);
+  if(['rainbow','solstice','aurora'].includes(id))a.g.rotation.y=Math.atan2(dir.x,dir.z);
 }
 function activate(id,point,cut=true){
   if(!CONFIG.events[id])return;
+  if(id==='lenticular'){if(cut)play('event_'+id);return;}
   let a=assets.get(id);if(!a){a=build(id);assets.set(id,a);}
   if(!active.has(id)||point)where(id,a,point);
   a.g.visible=true;active.add(id);
@@ -202,7 +196,7 @@ export function updateSignatureScenes(dt){
   if(merchant&&!lastMerchant)activate('merchant',null,true);
   lastClimate=climate;lastLeft=left;lastBoom=boom;lastMerchant=merchant;
   for(const [id,until] of temporary)if(now>until)temporary.delete(id);
-  const wanted=new Set([...temporary.keys()]);if(climate)wanted.add(climate);if(boom)wanted.add('boom');if(merchant)wanted.add('merchant');
+  const wanted=new Set([...temporary.keys()]);if(climate&&climate!=='lenticular')wanted.add(climate);if(boom)wanted.add('boom');if(merchant)wanted.add('merchant');
   for(const id of [...active])if(!wanted.has(id))remove(id);
   for(const id of wanted)if(!active.has(id))activate(id,null,false);
   clock+=dt;
