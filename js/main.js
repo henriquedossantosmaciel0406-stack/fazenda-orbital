@@ -14,7 +14,7 @@ import { initGame, updateGame } from './game.js';
 import { state, load, save, setSaveKey } from './state.js';
 import { saveKeyFor } from './accounts.js';
 import { initNet, updateNet, openMultiplayer, lastRoom } from './net.js';
-import { bindUI, updateHUD, selectSlot, showMainMenu, setLockHandler, icon, showToast, showLogin, setAccountName, isModalOpen } from './ui.js';
+import { bindUI, updateHUD, selectSlot, showMainMenu, setLockHandler, icon, showToast, showLogin, setAccountName, isModalOpen, modalId } from './ui.js';
 import { applyVolumes } from './audio.js';
 import { mergeGroupStatic } from './optimize.js';
 import { restoreEventVisuals } from './events.js';
@@ -159,6 +159,9 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(raw, 0.05);
   if(!state.prisonActive){player.update(dt, world);updateGame(dt);}
   updateNet(Math.min(raw, 0.5));
+  // O estúdio tem sua própria cena. Mantenha a rede ativa e evite renderizar
+  // a fazenda inteira atrás da prévia ou do menu de entrada.
+  if(!state.prisonActive && (state.mode==='menu'||modalId()==='studio'))return;
   updateVortex(dt);
   updateEventShowcase(dt,renderer);
   updateSignatureScenes(dt);

@@ -171,9 +171,9 @@ const petKeys = () => Object.keys(PETS).filter(k=>!PETS[k].admin);
 
 export const ALBUM_TABS = [
   { id: 'crops', name: 'Plantas', keys: cropKeys, label: k => CONFIG.crops[k].name, thumb: k => k, hint: 'Colha cada planta para registrar.' },
-  { id: 'mutations', name: 'Mutacoes', keys: mutKeys, label: k => CONFIG.mutations[k].name, color: k => CONFIG.mutations[k].color, hint: 'Colha uma planta mutante de cada tipo.' },
-  { id: 'fruits', name: 'Frutas', keys: treeKeys, label: k => CONFIG.trees[k].fruit, thumb: k => k, hint: 'Colha frutas de cada arvore.' },
-  { id: 'products', name: 'Produtos', keys: productKeys, label: k => CONFIG.products[k].name, thumb: k => k, hint: 'Fabrique cada produto na fabrica.' },
+  { id: 'mutations', name: 'Mutações', keys: mutKeys, label: k => CONFIG.mutations[k].name, color: k => CONFIG.mutations[k].color, hint: 'Colha uma planta mutante de cada tipo.' },
+  { id: 'fruits', name: 'Frutas', keys: treeKeys, label: k => CONFIG.trees[k].fruit, thumb: k => k, hint: 'Colha frutas de cada árvore.' },
+  { id: 'products', name: 'Produtos', keys: productKeys, label: k => CONFIG.products[k].name, thumb: k => k, hint: 'Fabrique cada produto na fábrica.' },
   { id: 'pets', name: 'Pets', keys: petKeys, label: k => PETS[k].name, thumb: k => 'pet-' + k, hint: 'Adote todos os pets.' }
 ];
 // Bonus unico por categoria completa
@@ -198,7 +198,7 @@ function discover(cat, key, quiet) {
   if (quiet) return;
   const c = albumCount(cat);
   showToast('Album: ' + t.label(key) + ' registrado (' + c.got + '/' + c.total + ')', 'mission');
-  if (c.got === c.total) showToast('Album completo: ' + t.name + '. Abra o album para pegar o bonus.', 'mission');
+  if (c.got === c.total) showToast('Album completo: ' + t.name + '. Abra o álbum para pegar o bônus.', 'mission');
 }
 
 // Marca o que o jogador ja possui (saves antigos) sem avisos
@@ -228,7 +228,7 @@ function claimAlbum(cat) {
 export function openAlbum() {
   seedAlbum();
   openModal({
-    id: 'album', title: 'Album de colecao', wide: true, hint: 'Pressione ESC para voltar',
+    id: 'album', title: 'Álbum de coleção', wide: true, hint: 'Pressione ESC para voltar',
     build(body) {
       const tot = albumTotals();
       body.append(el('p', 'hint', tot.got + ' de ' + tot.total + ' coletados'));
@@ -268,8 +268,8 @@ function albumDesc(cat, k) {
 function albumHint(cat, k) {
   if (cat === 'crops') return 'Colha esta planta. Libera no nivel ' + CONFIG.crops[k].level + '.';
   if (cat === 'mutations') return 'Aparece ao plantar a partir do nivel ' + CONFIG.mutations[k].level + '.';
-  if (cat === 'fruits') return 'Plante uma arvore frutifera e colha. Nivel ' + CONFIG.trees[k].level + '.';
-  if (cat === 'products') return 'Fabrique na fabrica.';
+  if (cat === 'fruits') return 'Plante uma árvore frutífera e colha. Nível ' + CONFIG.trees[k].level + '.';
+  if (cat === 'products') return 'Fabrique na fábrica.';
   return 'Adote na loja de pets.';
 }
 

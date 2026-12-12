@@ -28,6 +28,8 @@
 @media(max-height:480px){.touch #dragonBreath{bottom:210px}}
 </style>
 <link rel="stylesheet" href="assets/interface.css"/>
+<link rel="stylesheet" href="assets/welcome.css"/>
+<link rel="stylesheet" href="assets/console.css"/>
 </head>
 <body>
 <div id="app">
@@ -92,39 +94,93 @@
 </div>
 <button id="resume" class="hidden" type="button">Clique para continuar</button>
 
-<div id="login" class="screen hidden">
+<svg class="welcome-sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="grain" x2="0" y2="1">
+      <stop stop-color="#fffdeb"/><stop offset=".54" stop-color="#fff3bc"/><stop offset=".54" stop-color="#ffdc86"/><stop offset="1" stop-color="#ffb958"/>
+    </linearGradient>
+    <linearGradient id="dew" x2="0" y2="1">
+      <stop stop-color="#ddffcf"/><stop offset=".52" stop-color="#8affcd"/><stop offset=".52" stop-color="#52ebbc"/><stop offset="1" stop-color="#35ceb5"/>
+    </linearGradient>
+    <path id="fazenda" fill-rule="evenodd" d="M0 0h18v5H6v5h10v5H6v8H0z
+      M21 23V6h2V3h2V0h12v3h2v3h2v17h-6v-7h-8v7zM27 11h8V6h-8z
+      M44 0h19v8h-3v3h-3v3h-3v3h-2v1h11v5H44v-8h3v-3h3V9h3V6h2V5H44z
+      M66 0h18v5H72v4h10v5H72v4h12v5H66z
+      M87 0h6v3h2v4h3v4h3V0h6v23h-6v-3h-2v-4h-3v-4h-3v11h-6z
+      M110 0h15v2h3v3h2v13h-2v3h-3v2h-15zM116 5v13h6v-2h2V7h-2V5z
+      M133 23V6h2V3h2V0h12v3h2v3h2v17h-6v-7h-8v7zM139 11h8V6h-8z"/>
+    <path id="orbital" fill-rule="evenodd" d="M0 3h3V0h16v3h3v21h-3v3H3v-3H0zM7 6v15h8V6z
+      M25 0h19v3h3v11h-3v4h3v9h-7v-7h-3v-3h-5v10h-7zM32 6v6h8V6z
+      M50 0h18v2h3v9h-2v4h3v10h-3v2H50zM57 6v5h7V6zM57 16v5h8v-5z
+      M75 0h11v5h-2v17h2v5H75v-5h2V5h-2z
+      M89 0h21v6h-7v21h-7V6h-7z
+      M113 27V6h2V3h3V0h12v3h3v3h2v21h-7v-8h-8v8zM120 13h8V6h-8z
+      M138 0h7v21h12v6h-19z"/>
+    <path id="gleam" d="M0-5h1v3h1v1h2v1H2v1H1v3H0V1h-1V0h-2v-1h2v-1h1z"/>
+    <symbol id="wordmark" viewBox="0 0 193 87">
+      <g fill="#ffd16a"><use href="#gleam" x="9" y="37"/><use href="#gleam" x="180" y="16"/><use href="#gleam" x="187" y="57"/><use href="#gleam" x="50" y="11"/></g>
+      <path fill="#fff7ca" d="M14 20h2v2h-2zM2 53h2v2H2zM162 9h2v2h-2zM179 40h3v3h-3z"/>
+      <g stroke="#111630" stroke-width="3" paint-order="stroke">
+        <path fill="#249469" d="M95 23v-8h-8v-2h-4v-3h-2V5h9v2h4v2h3v3h2V7h3V4h5V2h9v6h-2v4h-4v2h-8v2h-3v7z"/>
+        <path stroke="none" fill="#93f488" d="M81 5h9v2h4v2h2v3h-4v-2h-5V8h-6zM99 12V7h3V4h5V2h9v3h-7v2h-5v2h-3v3z"/>
+      </g>
+      <g transform="translate(20 20)">
+        <g stroke="#111530" stroke-width="6" fill="#111530"><use href="#fazenda" y="5"/><use href="#fazenda"/></g>
+        <use href="#fazenda" y="4" fill="#944448"/><use href="#fazenda" y="2" fill="#dc763e"/><use href="#fazenda" fill="url(#grain)"/>
+        <path fill="#fff" d="M0 0h10v1H1v3H0zM25 0h6v1h-6zM66 0h10v1h-9v2h-1zM110 0h6v1h-6z"/>
+      </g>
+      <g transform="translate(18 49)">
+        <g stroke="#111530" stroke-width="6" fill="#111530"><use href="#orbital" y="5"/><use href="#orbital"/></g>
+        <use href="#orbital" y="4" fill="#215279"/><use href="#orbital" y="2" fill="#208786"/><use href="#orbital" fill="url(#dew)"/>
+        <path fill="#fff" d="M3 0h9v1H3zM25 0h8v1h-7v3h-1zM50 0h7v1h-7zM89 0h8v1h-7v3h-1zM138 0h5v1h-5z"/>
+      </g>
+    </symbol>
+    <symbol id="pilot" viewBox="0 0 16 16">
+      <path fill="currentColor" d="M5 1h6v1h1v5h-1v1H5V7H4V2h1zM4 9h8v1h2v2h1v3H1v-3h1v-2h2z"/>
+    </symbol>
+    <symbol id="padlock" viewBox="0 0 16 16">
+      <path fill="currentColor" fill-rule="evenodd" d="M5 0h6v1h1v1h1v4h2v9H1V6h2V2h1V1h1zM5 6h6V3h-1V2H6v1H5zM7 9v4h2V9z"/>
+    </symbol>
+    <symbol id="star" viewBox="0 0 16 16"><path fill="currentColor" d="M7 0h2v4h2v2h2v1h3v2h-3v1h-2v2H9v4H7v-4H5v-2H3V9H0V7h3V6h2V4h2z"/></symbol>
+  </defs>
+</svg>
+
+<div id="login" class="screen welcome hidden">
+  <h1 aria-label="Fazenda Orbital"><svg aria-hidden="true" viewBox="0 0 193 87"><use href="#wordmark"/></svg></h1>
   <div class="menu-card auth">
-    <header class="colony-view"><h1>Fazenda Orbital</h1></header>
-    <div class="seg auth-tabs"><button id="tabLogin" type="button" class="active">Entrar</button><button id="tabRegister" type="button">Criar conta</button><button id="tabRecover" type="button" hidden>Recuperar</button></div>
+    <div class="seg auth-tabs">
+      <button id="tabLogin" type="button" class="active">Entrar</button>
+      <button id="tabRegister" type="button">Criar conta</button>
+      <button id="tabRecover" type="button" hidden>Recuperar</button>
+    </div>
     <form id="authForm" autocomplete="on">
-      <label>Nick<input id="authNick" maxlength="16" autocomplete="username" spellcheck="false" placeholder="seu nick"/></label>
-      <label>Senha<input id="authPass" type="password" autocomplete="current-password" placeholder="sua senha"/></label>
-      <label id="recoverRow" class="hidden">Chave de recuperação<input id="recoverKey" autocomplete="off" placeholder="Chave recebida no cadastro"/></label>
-      <label id="authPass2Row" class="hidden">Repetir senha<input id="authPass2" type="password" autocomplete="new-password" placeholder="repita a senha"/></label>
+      <label>Apelido<svg aria-hidden="true"><use href="#pilot"/></svg><input id="authNick" maxlength="16" autocomplete="username" spellcheck="false" placeholder="Seu apelido"/></label>
+      <label>Senha<svg aria-hidden="true"><use href="#padlock"/></svg><input id="authPass" type="password" autocomplete="current-password" placeholder="Sua senha"/></label>
+      <label id="recoverRow" class="hidden">Chave de recuperação<svg aria-hidden="true"><use href="#star"/></svg><input id="recoverKey" autocomplete="off" placeholder="Chave recebida no cadastro"/></label>
+      <label id="authPass2Row" class="hidden">Confirmar senha<svg aria-hidden="true"><use href="#padlock"/></svg><input id="authPass2" type="password" autocomplete="new-password" placeholder="Repita a senha"/></label>
       <label class="check"><input id="authRemember" type="checkbox" checked/> Manter conectado neste navegador</label>
-      <p id="authMsg" class="auth-msg"></p>
+      <p id="authMsg" class="auth-msg" role="status"></p>
       <button id="authSubmit" type="submit">Entrar</button>
     </form>
-    <button id="guestPlay" class="link" type="button" hidden>Jogar como visitante · salvo neste aparelho</button>
-    <p id="authLocation" class="fine"></p>
+    <button id="guestPlay" type="button" hidden>Jogar como visitante <small>Salvo neste aparelho</small></button>
+    <p id="authLocation"></p>
   </div>
 </div>
 
-<div id="menu" class="screen hidden">
+<div id="menu" class="screen welcome hidden">
+  <h1 aria-label="Fazenda Orbital"><svg aria-hidden="true" viewBox="0 0 193 87"><use href="#wordmark"/></svg></h1>
   <div class="menu-card">
-    <header class="colony-view"><h1>Fazenda Orbital</h1></header>
-    <aside id="recoveryNotice" hidden><strong>Guarde sua chave de recuperação</strong><p>Com ela você pode criar outra senha. Copie e guarde em um lugar privado.</p><code id="recoveryCode"></code><button id="recoveryDismiss" class="link" type="button">Já guardei</button></aside>
-    <div id="accountBar"><span>Conta <b id="accountName">-</b></span><button id="logoutBtn" type="button" class="link">Trocar de conta</button></div>
-    <p>Plante entre as estrelas, cuide dos seus drones e venda a colheita no mercado da colônia.</p>
+    <aside id="recoveryNotice" hidden><strong>Guarde sua chave de recuperação</strong><p>Com ela você pode criar outra senha. Copie e guarde em um lugar privado.</p><code id="recoveryCode"></code><button id="recoveryDismiss" type="button">Já guardei</button></aside>
+    <div id="accountBar"><span><svg aria-hidden="true"><use href="#pilot"/></svg><b id="accountName">-</b></span><button id="logoutBtn" type="button">Trocar de conta</button></div>
     <button id="startBtn" type="button">Jogar</button>
-    <button id="mpBtn" type="button" class="secondary">Multiplayer</button>
-    <div class="row2">
-      <button id="settingsBtn" type="button" class="secondary">Configurações</button>
-      <button id="resetBtn" type="button" class="secondary">Apagar progresso</button>
-    </div>
-    <div class="controls">
-      <span>WASD mover</span><span>Espaço pular</span><span>Mouse olhar</span><span>E interagir</span><span>1-9 e Tab hotbar</span><span>I mochila</span><span>G drones</span><span>C contratos</span><span>P pausa</span>
-    </div>
+    <button id="mpBtn" type="button"><svg aria-hidden="true" viewBox="0 0 24 16"><use href="#pilot" width="16"/><use href="#pilot" x="10" width="14"/></svg>Multijogador</button>
+    <button id="settingsBtn" type="button"><svg aria-hidden="true" viewBox="0 0 16 16"><path fill="currentColor" d="M1 2h3V1h3v1h8v2H7v1H4V4H1zM1 7h8V6h3v1h3v2h-3v1H9V9H1zM1 12h4v-1h3v1h7v2H8v1H5v-1H1z"/></svg>Configurações</button>
+    <details><summary>Controles</summary>
+      <div class="controls">
+        <span>WASD mover</span><span>Espaço pular</span><span>Mouse olhar</span><span>E interagir</span><span>1–9 e Tab atalhos</span><span>I mochila</span><span>G drones</span><span>C contratos</span><span>P pausa</span>
+      </div>
+    </details>
+    <button id="resetBtn" type="button">Apagar progresso</button>
   </div>
 </div>
 </div>

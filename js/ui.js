@@ -276,7 +276,6 @@ export function makeTabs(body, names) {
     b.addEventListener('click', () => {
       modal.tab = i;
       play('click');
-      if(modal.id!=='shop'){refreshModal();return;}
       renderModal(0);
       const selected = $('modalBody').querySelector('.tabs .active');
       selected?.focus({preventScroll:true});
@@ -299,7 +298,9 @@ export function openModal(opts) {
   $('modal').dataset.view=opts.id; $('modal').dataset.market=String(opts.title==='Mercado');
   $('modal').className = 'panel' + (opts.wide ? ' wide' : '');
   $('modalBackdrop').classList.remove('hidden');
-  $('modalHint').textContent = opts.hint || 'Pressione ESC para fechar';
+  const hint=opts.hint||'Esc para fechar';
+  $('modalHint').textContent=document.body.classList.contains('touch')&&/\besc\b/i.test(hint)
+    ? 'Toque em Fechar para sair.' : hint;
   $('modalClose').classList.toggle('hidden', !!opts.noClose);
   renderModal(0);
   if (!wasOpen && document.pointerLockElement) document.exitPointerLock();
@@ -368,11 +369,11 @@ export function openShop(title, buildTabs) {
 }
 
 // ---------- Inventario ----------
-export function toggleInventory() {
+export function toggleInventory(initialTab=0) {
   if (modal && modal.id === 'inventory') { closeModal(); return; }
   if (modal) return;
   openModal({
-    id:'inventory',title:'Mochila',wide:true,hint:'I ou Esc para fechar',
+    id:'inventory',title:'Mochila',wide:true,initialTab,hint:'I ou Esc para fechar',
     build(body){
       const summary=el('div','wallet-line');summary.append(el('strong',null,walletLabel()+' CR'),el('span',null,'Estoque '+stockUsed()+' / '+stockLimit()));body.append(summary);
       const {box,index}=makeTabs(body,['Plantio','Colheitas','Equipamento','Pets']);
@@ -520,23 +521,29 @@ function menuButton(label, fn, cls = '') {
 
 export function openPauseMenu() {
   openModal({
-    id: 'pause', title: 'Pausa', hint: 'Pressione ESC para continuar',
+    id: 'pause', title: 'Minha fazenda', hint: 'Esc para continuar',
     build(body) {
+      const summary=el('div','wallet-line');
+      summary.append(el('strong',null,'Dia '+state.day),el('span',null,'Nível '+state.level),el('strong',null,walletLabel()+' CR'));
+      body.append(summary);
       const box = el('div', 'menu-list');
       box.append(
         menuButton('Continuar', () => closeModal()),
         ...(adminSession?[menuButton('Observatório ADM',openAdmin)]:[]),
         menuButton('Mochila',()=>{closeModal(false);toggleInventory();},'secondary'),
+        menuButton('Meus pets',()=>{closeModal(false);toggleInventory(3);},'secondary'),
         menuButton('Salvar', async () => { save(true); if(!hosted||visiting||await settle()){showToast('Progresso salvo', 'good');play('buy');}else showToast('Cópia local salva. Sincronização com a nuvem pendente.', 'info'); }),
-        menuButton('Multiplayer', () => onMultiplayerCb(), 'secondary'),
-        menuButton('Configuracoes', openSettings, 'secondary'),
-        menuButton('Estatisticas', openStats, 'secondary'),
-        menuButton('Recompensa diaria', openDaily, 'secondary'),
-        menuButton('Album de colecao', openAlbum, 'secondary'),
-        menuButton('Prestigio', openPrestige, 'secondary'),
+        menuButton('Multijogador', () => onMultiplayerCb(), 'secondary'),
+        menuButton('Configurações', openSettings, 'secondary'),
+        menuButton('Estatísticas', openStats, 'secondary'),
+        menuButton('Prêmio diário', openDaily, 'secondary'),
+        menuButton('Álbum', openAlbum, 'secondary'),
+        menuButton('Prestígio', openPrestige, 'secondary'),
         menuButton('Conquistas', openAchievements, 'secondary'),
         menuButton('Sair', () => { save(); closeModal(false); onQuitCb(); }, 'secondary')
       );
+      const icons=['satchel','pet-'+(state.activePet||'cat'),'cell','station','solarPanel','sundial','starfruit','flower','crystal','sculpture','flag'];
+      for(const [i,button] of Array.from(box.children).slice(-icons.length).entries())button.prepend(thumbnail(icons[i]));
       body.append(box);
     }
   });
@@ -545,7 +552,7 @@ export function openPauseMenu() {
 export function openSettings() {
   const back = () => (state.mode === 'play' ? openPauseMenu() : closeModal(false));
   openModal({
-    id: 'settings', title: 'Configuracoes', hint: 'Pressione ESC para voltar',
+    id: 'settings', title: 'Configurações', hint: 'Esc para fechar',
     onClose: () => { if (state.mode === 'play') save(); },
     build(body) {
       const slider = (label, key, min, max, step, fmt, after) => {
@@ -554,17 +561,21 @@ export function openSettings() {
         r.append(el('span', null, label), val);
         const inp = el('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = state.settings[key];
         inp.addEventListener('input', () => { state.settings[key] = Number(inp.value); val.textContent = fmt(state.settings[key]); if (after) after(); });
+        inp.setAttribute('aria-label',label);
         r.append(inp);
         body.append(r);
       };
       const pct = v => Math.round(v * 100) + '%';
       const mult = v => v.toFixed(2) + 'x';
+      body.append(section('Áudio'));
       slider('Volume geral', 'volume', 0, 1, 0.01, pct, () => applyVolumes());
-      slider('Volume da musica', 'music', 0, 1, 0.01, pct, () => applyVolumes());
+      slider('Volume da música', 'music', 0, 1, 0.01, pct, () => applyVolumes());
+      body.append(section('Câmera'));
       slider('Sensibilidade do mouse', 'mouseSens', 0.3, 2.5, 0.05, mult);
       slider('Sensibilidade do zoom', 'zoomSens', 0.3, 2.5, 0.05, mult);
       const q = el('div', 'setting');
-      q.append(el('span', null, 'Qualidade grafica'));
+      body.append(section('Imagem e efeitos'));
+      q.append(el('span', null, 'Qualidade gráfica'));
       const opts = el('div', 'seg');
       ['baixa', 'media', 'alta'].forEach(name => {
         const b = el('button', name === state.settings.quality ? 'active' : '', name.toUpperCase());
@@ -585,23 +596,29 @@ export function openSettings() {
       toggle.onclick=()=>{state.settings.vortexScare=state.settings.vortexScare===false;save();refreshModal();};scare.append(toggle);body.append(scare,el('p','hint','Susto 2D em pixel art com efeito sonoro no volume do jogo. O olho em pixel art permanece visível no céu.'));
       const prank=el('div','setting');prank.append(el('span',null,'Brincadeiras visuais dos amigos'));
       const allow=el('button',state.settings.friendPranks!==false?'active':'',state.settings.friendPranks!==false?'Ativadas':'Desativadas');allow.type='button';allow.setAttribute('aria-pressed',String(state.settings.friendPranks!==false));allow.onclick=()=>{state.settings.friendPranks=state.settings.friendPranks===false;save();refreshModal();};prank.append(allow);body.append(prank);
-      body.append(menuButton('Voltar', back, 'secondary'));
+      body.append(menuButton('Voltar', () => {if(state.mode==='play')save();back();}, 'secondary'));
     }
   });
 }
 
+function invItem(label,value){
+  const node=el('div','inv-item');
+  node.append(el('span',null,label),el('strong',null,String(value??0)));
+  return node;
+}
+
 export function openStats() {
   openModal({
-    id: 'stats', title: 'Estatisticas', hint: 'Pressione ESC para voltar',
+    id: 'stats', title: 'Estatísticas', hint: 'Esc para fechar',
     build(body) {
       const s = state.stats;
       const grid = el('div', 'inv-grid');
       grid.append(
-        invItem('Plantas colhidas', s.harvested), invItem('Creditos ganhos', Math.floor(s.earned)),
-        invItem('Construcoes colocadas', s.built), invItem('Dias jogados', state.day),
-        invItem('Contratos concluidos', s.contracts), invItem('Pesquisas concluidas', s.research),
+        invItem('Plantas colhidas', s.harvested), invItem('Créditos ganhos', Math.floor(s.earned)),
+        invItem('Construções', s.built), invItem('Dias jogados', state.day),
+        invItem('Contratos concluídos', s.contracts), invItem('Pesquisas concluídas', s.research),
         invItem('Produtos vendidos', s.sold), invItem('Tempo de jogo', Math.floor(s.play / 60) + ' min'),
-        invItem('Nivel', state.level), invItem('Reputacao', reputation())
+        invItem('Nível', state.level), invItem('Reputação', reputation())
       );
       body.append(grid);
       if (state.mode === 'play') body.append(menuButton('Voltar', openPauseMenu, 'secondary'));
@@ -764,7 +781,10 @@ export function bindUI(cb) {
     if(e.code==='KeyK'&&!e.repeat&&state.mode==='play'&&!modal){openPrestige(adminSession?'techniques':'skills');return;}
     if (e.code === 'Escape' && modal) {
       // Esc volta ao menu de pausa quando estiver em submenu, ou fecha a janela
-      if (state.mode === 'play' && ['settings', 'stats', 'achievements'].includes(modal.id)) openPauseMenu();
+      if (state.mode === 'play' && ['settings', 'stats', 'achievements'].includes(modal.id)){
+        if(modal.id==='settings')save();
+        openPauseMenu();
+      }
       else if (state.mode === 'menu') closeModal(false);
       else closeModal();
     }
@@ -781,11 +801,29 @@ export function bindUI(cb) {
 function thumbnail(key){
   const img=el('img','item-model');img.alt='';img.draggable=false;setSprite(img,'assets/items/'+key+'.png');return img;
 }
+function previewPet(key){
+  const previous={...modal.opts,initialTab:modal.tab},scroll=$('modalBody').scrollTop;
+  openModal({id:'studio',title:PETS[key].name,wide:true,hint:'Arraste para girar o modelo',
+    build(body){
+      const host=el('div','studio');
+      body.append(host,menuButton('Voltar',()=>{openModal(previous);$('modalBody').scrollTop=scroll;},'secondary'));
+      import('./pet-studio.js').then(({mountStudio})=>{
+        if(!host.isConnected||modalId()!=='studio')return;
+        const perform=key==='dragon'&&state.activePet===key&&adminSession
+          ? (action,duration)=>{closeModal();bus.emit('petGesture',{action,duration});}
+          : null;
+        mountStudio(host,key,perform);
+      }).catch(()=>{host.textContent='Não foi possível abrir a prévia 3D neste aparelho.';});
+    }
+  });
+  return 'keep';
+}
 export function petRows(shop){
   return Object.entries(PETS).filter(([key,def])=>(!def.admin||adminSession)&&(shop||state.adoptedPets.includes(key))).map(([key,def])=>{
     const owned=state.adoptedPets.includes(key),active=state.activePet===key;
     return {title:def.name,thumb:'pet-'+key,desc:def.desc,tag:active?'ACOMPANHANDO':owned?'ADOTADO':def.cost?def.cost+' CR':'GRÁTIS',
-      buttons:[{label:active?'Descansar':owned?'Chamar':'Adotar',disabled:!owned&&state.money<def.cost,onClick:()=>{
+      buttons:[{label:'Ver em 3D',cls:'secondary',onClick:()=>previewPet(key)},
+        {label:active?'Descansar':owned?'Chamar':'Adotar',disabled:!owned&&state.money<def.cost,onClick:()=>{
         if(!state.adoptedPets.includes(key)){
           if(state.money<def.cost)return;
           state.money-=def.cost;state.adoptedPets.push(key);bus.emit('adopt',{key});

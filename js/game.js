@@ -1325,6 +1325,9 @@ export function initGame(sceneRef, cameraRef, worldRef) {
   scene = sceneRef; camera = cameraRef; world = worldRef;
   plotGroup = new THREE.Group(); scene.add(plotGroup);
   initEffects(scene, camera); initWater(scene); wateringCan=createWateringCan(camera); myPet=companion(scene);
+  bus.on('petGesture',({action,duration})=>{
+    if(dragonActive())myPet.gesture(action,duration);
+  });
 
   ringOk = new THREE.MeshBasicMaterial({ color: 0x4FE3C1, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
   ringBad = new THREE.MeshBasicMaterial({ color: 0xFF5470, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });

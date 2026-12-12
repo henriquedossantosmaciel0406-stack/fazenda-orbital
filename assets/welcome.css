@@ -1,0 +1,73 @@
+#app{
+  --deep:#101630;--night:#192442;--lake:#28395b;--rim:#59739b;--cream:#fff4d2;
+  --leaf:#84efc4;--sun:#ffd476;--foam:#c6d8ef;
+  --type:"Baloo 2",system-ui,sans-serif;
+  --bevel:inset 0 3px #ffffff26,inset 0 -4px #0609294f;
+  --hull:0 0 0 3px var(--rim),0 0 0 6px var(--deep),0 10px 0 2px #10162ebd;
+}
+.welcome-sprites{position:absolute;width:0;height:0;pointer-events:none}
+#app :is(#login,#menu).welcome{
+  display:grid;grid-template-columns:minmax(0,1.4fr) minmax(335px,415px);
+  align-items:center;justify-content:center;gap:5vw;padding:32px 8vw;
+  background:linear-gradient(90deg,#15203a14 35%,#10173980),url("scenes/orbital-dawn.png") center/cover #16254a;
+  image-rendering:pixelated;isolation:isolate;
+}
+#app .welcome>h1{width:min(100%,660px);align-self:start;margin-top:min(12vh,135px);pointer-events:none}
+#app .welcome>h1 svg{width:100%;height:auto;filter:drop-shadow(0 6px #27143857);animation:drift 5s ease-in-out infinite}
+@keyframes drift{50%{transform:translateY(-7px)}}
+#app :is(#menu,#login).welcome .menu-card{
+  display:flex;flex-direction:column;gap:12px;margin:auto;width:100%;max-width:none;
+  background:var(--night);color:var(--cream);padding:24px;
+  border:3px solid var(--deep);box-shadow:var(--hull);font:600 16px/1.3 var(--type);
+  max-height:none;overflow:visible;
+}
+#app .welcome [hidden]{display:none!important}
+#app .welcome button,#app .welcome summary{
+  font:700 17px var(--type);width:100%;margin:0;cursor:pointer;
+  background:var(--lake);color:var(--cream);box-shadow:var(--bevel);border:2px solid var(--deep);
+  padding:9px 8px 11px;line-height:1.3
+}
+#app .welcome button:hover,#app .welcome summary:hover{background-color:#395482;filter:brightness(1.12)}
+#app .welcome button:active{transform:translateY(2px)}
+#app .welcome button:is(#authSubmit,#startBtn,#recoveryDismiss){
+  background:var(--leaf);color:#123741;font:16px var(--pixel-type);padding:16px 10px 19px;text-transform:uppercase
+}
+#app .welcome .auth-tabs{display:flex;gap:4px;background:#101733;padding:4px;margin:0}
+#app #login .auth-tabs button{font-size:15px;white-space:nowrap;padding:10px 5px;box-shadow:none;border:0;color:var(--foam);background:none}
+#app #login .auth-tabs button.active{background:var(--sun);color:var(--deep);box-shadow:var(--bevel)}
+#app .welcome form{display:grid;gap:10px}
+#app .welcome label{display:block;text-align:left;position:relative;font-size:15px;color:var(--foam);margin:0}
+#app .welcome label svg{color:#97b6da;width:16px;height:16px;position:absolute;left:14px;bottom:15px}
+#app .welcome label input:not([type=checkbox]){
+  font:600 16px var(--type);color:#fff;background:#0e1732;border:2px solid #425d85;
+  width:100%;height:46px;display:block;padding:4px 10px 4px 40px;margin:4px 0 0;box-shadow:inset 0 3px #080e24
+}
+#app .welcome label input::placeholder{color:#9badc7}
+#app .welcome .check{display:flex;gap:8px;align-items:center;font-size:14px}
+#app .welcome .check input{width:17px;height:17px;accent-color:var(--leaf);margin:0}
+#app .welcome :is(#authMsg,#authLocation){font:500 14px/1.35 var(--type);margin:0;color:var(--foam);opacity:1}
+#app .welcome #authMsg{color:#ffb0a0}
+#app .welcome #authMsg:empty{display:none}
+#app .welcome #guestPlay small{display:block;font-size:13px;color:var(--foam)}
+#app .welcome #accountBar{display:flex;align-items:center;justify-content:space-between;gap:6px;background:none;margin:0;padding:0 0 12px;border:0;border-bottom:2px solid #395272}
+#app .welcome #accountBar span{color:var(--sun);display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}
+#app .welcome :is(#logoutBtn,#resetBtn){font-size:14px;padding:4px;width:auto;background:none;box-shadow:none;border:0;color:var(--foam)}
+#app .welcome #resetBtn{color:#ffaea6;align-self:center}
+#app .welcome button svg{width:21px;height:18px;color:var(--leaf);display:inline;vertical-align:middle;margin-right:10px}
+#app .welcome .controls{display:grid;grid-template-columns:1fr 1fr;font-size:14px;color:var(--foam)}
+#app .welcome #recoveryNotice{padding:10px;background:var(--deep);overflow-wrap:anywhere}
+#app .welcome #recoveryCode{display:block;user-select:text;margin:12px 0;color:var(--sun)}
+@media(max-width:780px) and (orientation:portrait){
+  #app :is(#login,#menu).welcome{grid-template-columns:min(100%,410px);align-content:safe center;padding:24px 18px;gap:16px}
+  #app .welcome>h1{width:min(78%,325px);margin:0}
+  #app :is(#menu,#login).welcome .menu-card{padding:16px;gap:9px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #app :is(#login,#menu).welcome{grid-template-columns:1fr min(60%,405px);gap:2vw;padding:16px}
+  #app :is(#menu,#login).welcome .menu-card{padding:12px;gap:6px;max-height:calc(100dvh - 36px);overflow:auto}
+  #app .welcome>h1{align-self:center;margin:0}
+  #app .welcome form{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  #app *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
+}

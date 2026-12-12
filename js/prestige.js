@@ -83,7 +83,7 @@ export function openPrestige(start){
     id: 'prestige', initialTab:quick||start==='skills'||start==='techniques'?1:0, title: 'Prestígio', wide: true, hint: 'Pressione ESC para voltar',
     build(body) {
       const p = state.prestige;
-      body.append(el('p', 'hint', 'Ascensoes: ' + p.rank + '  |  Estrelas: ' + p.stars + '  |  Total ganho: ' + p.total));
+      body.append(el('p', 'hint', 'Ascensões: ' + p.rank + '  |  Estrelas: ' + p.stars + '  |  Total ganho: ' + p.total));
       const { box, index } = makeTabs(body, ['Ascensão', 'Árvore de habilidades', 'Desbloqueios']);
       if (index === 0) {
         const gain = ascendGain(), ok = canAscend();
@@ -92,12 +92,12 @@ export function openPrestige(start){
           el('p','hint','Você leva construções, drones e módulos, terreno, equipamentos, pesquisas, cristais, pets e coleção.'),
           el('p','hint','A safra termina. Saldo, inventário agrícola, árvores, canteiros e contratos são reiniciados. Você chega com '+200*rank+' CR, '+(6+rank)+' alfaces e '+(3+rank)+' morangos em sementes.'),
           el('p','hint','Bônus total no novo mundo: +'+10*rank+'% de crescimento, +'+15*rank+'% de XP base e +'+25*rank+' espaços de estoque.'));
-        box.append(progressBar(Math.min(1, state.level / requiredLevel()), ok ? 'gold' : '', 'Nivel ' + Math.min(state.level, requiredLevel()) + ' / ' + requiredLevel()));
+        box.append(progressBar(Math.min(1, state.level / requiredLevel()), ok ? 'gold' : '', 'Nível ' + Math.min(state.level, requiredLevel()) + ' / ' + requiredLevel()));
         const list = el('div', 'list');
         list.append(row({
-          title: 'Ascender', locked: !ok, tag: ok ? '+' + gain + ' ESTRELAS' : 'NIVEL ' + requiredLevel(), tagCls: ok ? 'good' : 'bad',
-          desc: ok ? 'Ganho desta partida: ' + runEarned().toLocaleString('pt-BR') + ' CR faturados e nivel ' + state.level + '. A recompensa inclui um bônus fixo crescente por ascensão.' : 'Chegue ao nivel ' + requiredLevel() + ' para ascender.',
-          buttons: [{ label: confirming ? 'Confirmar reinicio' : 'Ascender', cls: confirming ? 'danger' : '', disabled: !ok,
+          title: 'Ascender', locked: !ok, tag: ok ? '+' + gain + ' ESTRELAS' : 'NÍVEL ' + requiredLevel(), tagCls: ok ? 'good' : 'bad',
+          desc: ok ? 'Ganho desta partida: ' + runEarned().toLocaleString('pt-BR') + ' CR faturados e nível ' + state.level + '. A recompensa inclui um bônus fixo crescente por ascensão.' : 'Chegue ao nivel ' + requiredLevel() + ' para ascender.',
+          buttons: [{ label: confirming ? 'Confirmar reinício' : 'Ascender', cls: confirming ? 'danger' : '', disabled: !ok,
             onClick: async () => { if (!confirming) { confirming = true; return; } await ascend(); return 'keep'; } }]
         }));
         box.append(list);

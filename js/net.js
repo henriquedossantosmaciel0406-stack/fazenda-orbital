@@ -711,7 +711,7 @@ export function openGift(toId) {
       const give = (kind, key, n) => { if (N.remotes.has(toId)) sendGift(toId, kind, key, n); };
       const money = Math.floor(state.money);
       list.append(row({
-        title: 'Creditos', desc: 'Voce tem ' + money + ' CR', color: 0xFFD166, tag: 'DINHEIRO', tagCls: 'gold',
+        title: 'Créditos', desc: 'Você tem ' + money + ' CR', color: 0xFFD166, tag: 'DINHEIRO', tagCls: 'gold',
         buttons: [100, 500, 2000].map(v => ({ label: v + ' CR', disabled: money < v, onClick: () => give('money', 'money', v) }))
       }));
       const entries = giftEntries();
@@ -722,7 +722,7 @@ export function openGift(toId) {
         const btns = [{ label: 'Dar 1', onClick: () => give(kind, key, 1) }];
         if (have > 1) btns.push({ label: have > 5 ? 'Dar 5' : 'Dar tudo (' + have + ')', onClick: () => give(kind, key, Math.min(5, have)) });
         if (have > 5) btns.push({ label: 'Dar tudo (' + have + ')', onClick: () => give(kind, key, have) });
-        list.append(row({ title: giftName(kind, key), desc: 'Voce tem ' + have, color, buttons: btns }));
+        list.append(row({ title: giftName(kind, key), desc: 'Você tem ' + have, color, buttons: btns }));
       });
       body.append(list);
     }
@@ -732,7 +732,7 @@ export function openGift(toId) {
 export function openMultiplayer() {
   modalOpen = true;
   openModal({
-    id: 'multiplayer', title: 'Multiplayer', hint: 'Pressione ESC para fechar',
+    id: 'multiplayer', title: 'Multijogador', hint: 'Pressione ESC para fechar',
     onClose: () => { modalOpen = false; },
     build(body) {
       const msg = el('p', 'hint', '');
@@ -742,14 +742,14 @@ export function openMultiplayer() {
         const prior=lastRoom();
         if(prior)list.append(row({title:'Reconectar à última sala',desc:prior.code+(prior.role==='host'?' · anfitrião (reabre o mesmo código se a sala fechou)':' · convidado'),buttons:[{label:'Reconectar',onClick:async()=>{status('Reconectando...');const r=await reconnectRoom();if(!r.ok){status(r.error);return 'keep';}play('mission');openMultiplayer();return 'keep';}},{label:'Esquecer',onClick:()=>{forgetRoom();openMultiplayer();return 'keep';}}]}));
         list.append(row({
-          title: 'Criar sala', desc: 'Voce vira o host. Gera um codigo para seus amigos entrarem. Cada amigo ganha uma fazenda ao lado da cidade.',
+          title: 'Criar sala', desc: 'Compartilhe o código com seus amigos. Cada um ganha uma fazenda ao lado da cidade.',
           buttons: [{ label: 'Criar sala', onClick: async () => { status('Criando sala...'); const r = await hostRoom(); if (!r.ok) { status(r.error); play('error'); return 'keep'; } play('mission'); openMultiplayer(); return 'keep'; } }]
         }));
         const box = el('div', 'shop-item'); box.style.flexDirection = 'column'; box.style.alignItems = 'stretch';
-        box.append(el('b', null, 'Entrar com codigo'), el('small', null, 'Peca o codigo da sala ao seu amigo (aparece no menu Multiplayer dele).'));
-        const inp = el('input', 'mp-input'); inp.maxLength = 6; inp.placeholder = 'CODIGO'; inp.spellcheck = false;
+        box.append(el('b', null, 'Entrar com código'), el('small', null, 'Digite o código que aparece no menu do anfitrião.'));
+        const inp = el('input', 'mp-input'); inp.maxLength = 6; inp.placeholder = 'CÓDIGO'; inp.setAttribute('aria-label','Código da sala'); inp.spellcheck = false;
         const go = el('button', '', 'Entrar na sala'); go.type = 'button';
-        const join = async () => { go.disabled = true; status('Conectando...'); const r = await joinRoom(inp.value); go.disabled = false; if (!r.ok) { status(r.error); play('error'); return; } play('mission'); openMultiplayer(); };
+        const join = async () => { if(go.disabled)return; go.disabled = true; status('Conectando...'); const r = await joinRoom(inp.value); go.disabled = false; if (!r.ok) { status(r.error); play('error'); return; } play('mission'); openMultiplayer(); };
         go.addEventListener('click', join);
         inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') join(); });
         box.append(inp, go); list.append(box);
@@ -768,15 +768,15 @@ export function openMultiplayer() {
         body.append(el('p', 'hint', hosted&&!visiting?'Servidor padrão: Upstash. Se estiver indisponível, a sala tenta conexão direta.':relayAddress() ? 'Use o mesmo servidor de salas nos dois dispositivos.' : 'Conexão pela internet (WebRTC). Na mesma rede, você também pode usar o servidor incluído no ZIP.'));
       } else {
         const code = el('div', 'mp-code', N.code);
-        body.append(el('p', 'hint', N.mode === 'host' ? 'Voce e o host. Passe este codigo aos amigos:' : 'Conectado a sala:'), code);
+        body.append(el('p', 'hint', N.mode === 'host' ? 'Compartilhe este código com seus amigos.' : 'Código da sala'), code);
         if(hosted&&!visiting)body.append(el('p','hint',N.code.startsWith('1')?'Sala em conexão direta · reserva do Upstash':'Sala no Upstash · servidor padrão'));
         const list = el('div', 'list');
-        list.append(row({ title: nickOf() + ' (voce)', desc: N.mode === 'host' ? 'Host - nivel ' + state.level : 'Nivel ' + state.level, tag: 'FAZENDA 1', tagCls: 'gold' }));
-        for (const r of N.remotes.values()) list.append(row({ title: r.nick, desc: 'Nivel ' + (r.lvl || 1) + '  |  Fazenda a ' + (r.slot === 1 ? 'sul' : 'leste') + (r.slot === 2 ? ' (sudeste)' : '') + ' da cidade', tag: 'FAZENDA ' + (r.slot + 2), buttons: [
+        list.append(row({ title: nickOf() + ' (você)', desc: N.mode === 'host' ? 'Anfitrião · Nível ' + state.level : 'Nível ' + state.level, tag: 'FAZENDA 1', tagCls: 'gold' }));
+        for (const r of N.remotes.values()) list.append(row({ title: r.nick, desc: 'Nível ' + (r.lvl || 1) + '  |  Fazenda a ' + (r.slot === 1 ? 'sul' : 'leste') + (r.slot === 2 ? ' (sudeste)' : '') + ' da cidade', tag: 'FAZENDA ' + (r.slot + 2), buttons: [
           { label: 'Dar presente', onClick: () => { openGift(r.id); return 'keep'; } },
           { label: 'Ver fazenda', onClick: () => { visit(r.id, 'farm'); return 'close'; } },
           ...(r.farm.island.visible ? [{label:'Ver ilha',onClick:()=>{visit(r.id,'island');return 'close';}}] : []),
-          { label: 'Ir ate ele', onClick: () => { visit(r.id, 'player'); return 'close'; } }] }));
+          { label: 'Ir até lá', onClick: () => { visit(r.id, 'player'); return 'close'; } }] }));
         list.append(row({title:'Minha fazenda',buttons:[{label:'Voltar para casa',onClick:()=>{visit(null,'home');return 'close';}}]}));
         list.append(row({ title: 'Sair da sala', desc: 'Seu progresso continua salvo na sua conta.', buttons: [{ label: 'Sair da sala', onClick: () => { leave(); return 'keep'; } }] }));
         body.append(list, msg);

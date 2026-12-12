@@ -37,7 +37,7 @@ export function updateResearch(dt) {
 
 function missing(id) {
   const r = CONFIG.research[id];
-  if (!hasBuilding('lab')) return 'Construa o Laboratorio';
+  if (!hasBuilding('lab')) return 'Construa o laboratório';
   if (state.level < r.level) return 'Nivel ' + r.level;
   const pre = PREREQ[id].find(p => !hasResearch(p));
   if (pre) return 'Requer ' + CONFIG.research[pre].name;
@@ -62,7 +62,7 @@ function doResearch(id) {
 
 export function openLab() {
   openModal({
-    id: 'research', title: 'Laboratorio - Pesquisa', wide: true, hint: 'Pressione E ou ESC para fechar',
+    id: 'research', title: 'Laboratório', wide: true, hint: 'Pressione E ou ESC para fechar',
     build(body) {
       const head = document.createElement('div');
       head.className = 'summary';
