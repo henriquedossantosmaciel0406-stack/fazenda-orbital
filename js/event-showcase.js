@@ -24,25 +24,21 @@ const profiles={
   merchant:{color:0xcce9b0,accent:0xffce81,kind:2,count:100,speed:.28,height:7,size:.18,subtitle:'Caravana interplanetária'},
   meteor:{color:0xffb461,accent:0xff7e55,kind:2,count:160,speed:.8,height:12,size:.20,subtitle:'Objeto celeste detectado'}
 };
-let field,uniforms,cam,world,root,beacon,beaconRings,sky,skyRings,lightning,clock=0,lastClimate=null,lastBoom=null,lastMerchant=false,lastLeft=0,instant=null,notice=null,noticeTimer=0,activeId=null;
-const center=new THREE.Vector3(),skyPos=new THREE.Vector3(),axis=new THREE.Vector3(0,1,0);
+let field,uniforms,cam,world,root,clock=0,lastClimate=null,lastBoom=null,lastMerchant=false,lastLeft=0,instant=null,notice=null,noticeTimer=0,activeId=null;
+const center=new THREE.Vector3();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const colorStr=x=>'#'+x.toString(16).padStart(6,'0');
 function announce(id){
   const def=CONFIG.events[id],p=profiles[id];if(!def||!p||state.mode!=='play'||state.prisonActive||document.hidden)return;
   notice?.remove();clearTimeout(noticeTimer);
   const div=document.createElement('div');
-  div.setAttribute('role','status');div.style.cssText='position:fixed;z-index:45;left:50%;top:17%;transform:translateX(-50%);pointer-events:none;width:min(440px,86vw);box-sizing:border-box;padding:12px 18px 14px;background:linear-gradient(110deg,#0d1929ee,#152338e6);color:#f2f6fb;border:1px solid #53667c;border-left:4px solid '+colorStr(p.color)+';font:14px system-ui;text-align:left;box-shadow:0 10px 36px #0005;border-radius:4px;';
-  const label=document.createElement('div');label.textContent=def.kind==='climate'?'EVENTO ATMOSFÉRICO':'TRANSMISSÃO DA COLÔNIA';label.style.cssText='color:'+colorStr(p.color)+';font-size:10px;letter-spacing:.15em;font-weight:700;margin-bottom:5px;';
-  const title=document.createElement('strong');title.textContent=def.name;title.style.fontSize='21px';
-  const sub=document.createElement('div');sub.textContent=p.subtitle;sub.style.cssText='font-size:12px;color:#b6c9d8;margin-top:4px;';
-  div.append(label,title,sub);document.body.append(div);notice=div;
+  div.setAttribute('role','status');div.className='weather-arrival';
+  div.style.setProperty('--sky',colorStr(p.color));
+  const title=document.createElement('strong');title.textContent=def.name;
+  const sub=document.createElement('div');sub.textContent=def.kind==='climate'?def.text:p.subtitle;
+  div.append(title,sub);document.body.append(div);notice=div;
   if(!reduced.matches&&div.animate)div.animate([{opacity:0,transform:'translate(-50%, -6px)'},{opacity:1,transform:'translate(-50%,0)',offset:.15},{opacity:1,offset:.83},{opacity:0}],{duration:3100,fill:'forwards'});
   noticeTimer=setTimeout(()=>{if(notice===div)notice=null;div.remove();},3150);
-}
-function makeRing(parent,r,w,color){
-  const m=new THREE.Mesh(new THREE.TorusGeometry(r,w,8,96),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.65,depthWrite:false,fog:false}));
-  parent.add(m);return m;
 }
 export function initEventShowcase(scene,camera,worldRef){
   cam=camera;world=worldRef;root=new THREE.Group();root.name='Efeitos atmosféricos de eventos';scene.add(root);
@@ -79,20 +75,6 @@ export function initEventShowcase(scene,camera,worldRef){
       }`
   });
   field=new THREE.Points(geo,mat);field.frustumCulled=false;root.add(field);field.visible=false;
-  // Indicadores em 3D para o mercado, a caravana e pedidos.
-  beacon=new THREE.Group();root.add(beacon);beaconRings=[];
-  for(let i=0;i<3;i++){const r=makeRing(beacon,1.9+i*.65,.035,0xffd47b);r.rotation.x=-Math.PI/2;r.position.y=.09+i*.05;beaconRings.push(r);}
-  const tip=new THREE.Mesh(new THREE.OctahedronGeometry(.55),new THREE.MeshBasicMaterial({color:0xffd47b,transparent:true,opacity:.8}));tip.position.y=4.6;beacon.add(tip);beacon.userData.tip=tip;beacon.visible=false;
-  // Halo de tempestade solar/solstício com volume, sem clarões de tela.
-  sky=new THREE.Group();root.add(sky);skyRings=[];
-  const disk=new THREE.Mesh(new THREE.SphereGeometry(9,40,24),new THREE.MeshBasicMaterial({color:0xffa850,fog:false}));sky.add(disk);sky.userData.disk=disk;
-  for(let i=0;i<4;i++){const r=makeRing(sky,12+i*3,.10+i*.04,0xffbb77);r.rotation.set(.2+i*.3,.2*i,i*.65);skyRings.push(r);}
-  sky.visible=false;
-  // Ramificações finas nas nuvens. Uma descarga lenta e distante, sem piscar a tela.
-  const pts=[];
-  for(let i=0;i<13;i++){const x=Math.sin(i*9.7)*2.9,y=45-i*3.0,z=Math.cos(i*5.9)*2.3;pts.push(x,y,z);if(i>1&&i%3===0){pts.push(x+3,y-4,z+2,x,y,z);}}
-  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
-  lightning=new THREE.Line(lg,new THREE.LineBasicMaterial({color:0xcad9f7,transparent:true,opacity:0,depthWrite:false}));root.add(lightning);lightning.visible=false;
   lastClimate=state.event?.id||null;lastLeft=state.event?.left||0;lastBoom=state.boom?.crop||null;lastMerchant=Date.now()<state.merchantUntil;
   bus.on('eventStart',id=>{if(!profiles[id])return;announce(id);if(CONFIG.events[id]?.kind==='instant')instant={id,until:performance.now()+7500};if(id===state.event?.id){lastClimate=id;lastLeft=state.event.left;}if(id==='boom')lastBoom=state.boom?.crop;if(id==='merchant')lastMerchant=true;});
 }
@@ -119,22 +101,7 @@ export function updateEventShowcase(dt,renderer){
     field.visible=true;field.geometry.setDrawRange(0,Math.round(p.count*(quality==='baixa'?.30:quality==='media'?.64:1)));
     const local=['boom','urgent','merchant'].includes(id);uniforms.uLocal.value=local?1:0;
     if(local)locate(id);else center.copy(cam.position);
-    uniforms.uFocus.value.copy(center);uniforms.uTime.value=clock;
+    uniforms.uFocus.value.copy(center);uniforms.uTime.value=reduced.matches?0:clock;
     uniforms.uPixel.value=renderer.domElement.height*.9;uniforms.uOpacity.value+=((reduced.matches?.25:.75)-uniforms.uOpacity.value)*Math.min(1,dt*2);
   }else{uniforms.uOpacity.value*=Math.max(0,1-dt*2);field.visible=uniforms.uOpacity.value>.005;activeId=null;}
-  const marketEvent=instant?.id==='urgent'?'urgent':boom?'boom':merchant?'merchant':null;
-  beacon.visible=false; // assinaturas individuais substituem o marcador genérico
-  if(marketEvent){
-    const p=profiles[marketEvent];locate(marketEvent);beacon.position.copy(center);
-    beacon.userData.tip.position.y=4.2+.27*Math.sin(clock*1.7);beacon.userData.tip.rotation.y=clock*.5;beacon.userData.tip.material.color.setHex(p.color);
-    beaconRings.forEach((r,i)=>{r.material.color.setHex(p.color);r.material.opacity=.22+.17*Math.sin(clock*1.3+i*.9);r.scale.setScalar(1+.04*Math.sin(clock*1.1+i));});
-  }
-  sky.visible=false; // o solstício e a tempestade solar têm modelos independentes
-  if(sky.visible){
-    skyPos.set(cam.position.x+100,cam.position.y+65,cam.position.z-124);sky.position.copy(skyPos);
-    const c=climate==='solar'?0xff826c:0xffc668;sky.userData.disk.material.color.setHex(c);
-    skyRings.forEach((r,i)=>{r.material.color.setHex(i%2?0xef83ba:c);r.material.opacity=.17+.035*Math.sin(clock*.8+i);r.rotation.z=clock*(.025+i*.013)+i*.65;});
-  }
-  lightning.visible=climate==='tempest'&&quality!=='baixa'&&!reduced.matches;
-  if(lightning.visible){const cycle=clock%13,phase=clock/13|0;lightning.position.set(cam.position.x+Math.sin(phase*1.8)*32,0,cam.position.z-70);lightning.material.opacity=cycle<1?Math.sin(cycle*Math.PI)*.35:0;}
 }

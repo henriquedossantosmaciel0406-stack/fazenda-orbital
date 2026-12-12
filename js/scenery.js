@@ -1,3 +1,4 @@
+import {skyUniforms,skyCode} from './sky-art.js';
 import { butterfly, skyBird } from './wildlife.js';
 // Cenario vivo: ceu com sol e lua, grama e flores ao vento, vagalumes, borboletas, passaros e arco-iris.
 // Tudo instanciado ou em shader (barato). O vento e um uniforme unico compartilhado.
@@ -32,7 +33,7 @@ const SKY = {
   dusk: new THREE.Color(0xFF9A66), twilight:new THREE.Color(0x907EBA), peach:new THREE.Color(0xFAC3A2)
 };
 
-let dome, domeU, sunSprite, moonSprite, grass, flowers, fireflies, ffU, rainbow, patches;
+let dome, domeU, sunSprite, moonSprite, grass, flowers, fireflies, ffU, patches;
 const critters = [];
 const tmpV = new THREE.Vector3(), tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
 
@@ -78,19 +79,19 @@ export function initScenery(scene, camera, world) {
   const rnd = seeded(777);
 
   // --- Domo do ceu ---
-  domeU = {
+  domeU = { ...skyUniforms,
     uTop: { value: SKY.dayTop.clone() }, uHor: { value: SKY.dayHor.clone() }, uGlow: { value: new THREE.Color(0xff9a66) },
     uSun: { value: new THREE.Vector3(0, 1, 0) }, uGlowAmt: { value: 0 }
   };
   dome = new THREE.Mesh(new THREE.SphereGeometry(560, 24, 14), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: domeU,
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uGlow; uniform vec3 uSun; uniform float uGlowAmt; varying vec3 vD;
+    fragmentShader: skyCode+`uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uGlow; uniform vec3 uSun; uniform float uGlowAmt; varying vec3 vD;
       void main(){ float h = clamp(vD.y, 0.0, 1.0);
         vec3 c = mix(uHor, uTop, pow(h, 0.55));
         float s = max(dot(normalize(vD), normalize(uSun)), 0.0);
         c = mix(c, uGlow, uGlowAmt * pow(s, 3.0) * (1.0 - h * 0.6));
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(atmospheric(c,normalize(vD)), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -188,15 +189,6 @@ export function initScenery(scene, camera, world) {
   }));
   fireflies.frustumCulled = false; fireflies.visible = false; scene.add(fireflies);
 
-  // --- Arco-iris (aparece no evento) ---
-  const rb = new THREE.Group();
-  const rbCols = [0xFF4D6D, 0xFF9A3C, 0xFFE066, 0x6BE675, 0x4DB8FF, 0x9B6BFF];
-  rbCols.forEach((c, i) => {
-    const t = new THREE.Mesh(new THREE.TorusGeometry(120 - i * 3.2, 1.7, 6, 48, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, fog: false, depthWrite: false }));
-    rb.add(t);
-  });
-  rb.position.set(-60, -2, -210); rb.rotation.y = 0.35; rb.visible = false; scene.add(rb); rainbow = rb;
-
   // --- Borboletas (dia) e passaros (dia) ---
   for (let i=0;i<10;i++) {
     const {g,l,r}=butterfly(i); scene.add(g);
@@ -206,7 +198,7 @@ export function initScenery(scene, camera, world) {
     const {g,l,r}=skyBird(); scene.add(g);
     critters.push({ kind: 'bird', g, l, r, ph: rnd() * 10, sp: 0.07 + rnd() * 0.05, rad: 60 + rnd() * 70, h: 38 + rnd() * 24, dir: rnd() > 0.5 ? 1 : -1 });
   }
-  world.rainbow = rainbow;
+  world.skyUniforms=domeU;
 }
 
 export function setFieldQuality(quality){
@@ -217,8 +209,8 @@ export function setFieldQuality(quality){
   }
 }
 
-// day 0..1, wv = weatherVisual, rainbowOn bool, rain 0..1
-export function updateScenery(dt, t, ang, camera, sun, wv, rainbowOn, rainAmt) {
+// day 0..1, wv = weatherVisual, rain 0..1
+export function updateScenery(dt, t, ang, camera, sun, wv, rainAmt) {
   windUniform.value += dt * (1 + rainAmt * 1.5);
   const cx = camera.position.x, cz = camera.position.z;
   dome.position.copy(camera.position);
@@ -244,15 +236,11 @@ export function updateScenery(dt, t, ang, camera, sun, wv, rainbowOn, rainAmt) {
   moonSprite.position.copy(camera.position).addScaledVector(tmpV, -480);
   moonSprite.visible = elev < 0.1; moonSprite.material.opacity = THREE.MathUtils.clamp(1 - wv.amount * 1.1, 0, 1);
 
+  sunSprite.material.opacity*=1-skyUniforms.power.value;
+  moonSprite.material.opacity*=1-skyUniforms.power.value;
   // Vagalumes: noite sem chuva
   const ffAmt = THREE.MathUtils.clamp(1 - dayK * 1.6, 0, 1) * (1 - rainAmt);
   fireflies.visible = ffAmt > 0.03; ffU.uAmt.value = ffAmt; ffU.uTime.value += dt; ffU.uCenter.value.set(cx, 0, cz);
-
-  // Arco-iris
-  const target = rainbowOn ? 0.85 * dayK : 0;
-  const cur = rainbow.children[0].material.opacity, nxt = cur + (target - cur) * Math.min(1, dt * 0.8);
-  rainbow.visible = nxt > 0.01;
-  if (rainbow.visible || cur > 0) rainbow.children.forEach(c => { c.material.opacity = nxt; });
 
   // Criaturas
   const dayVis = dayK > 0.25 && rainAmt < 0.3;

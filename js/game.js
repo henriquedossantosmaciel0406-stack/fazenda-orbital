@@ -1,3 +1,4 @@
+import {paintSky} from './sky-art.js';
 import {initAtlas,nearPost,registerPost,updateRoute} from './atlas.js';
 import {api as accountRequest} from './cloud.js';
 import {workField,castTechnique,techniques} from './field-abilities.js';
@@ -1320,8 +1321,9 @@ function updateDayNight(dt) {
   scene.background.lerpColors(NIGHT, DAYC, day);
   if (wv.amount > 0.01) scene.background.lerp(bgTmp.copy(wv.color).multiplyScalar(0.4 + 0.6 * day), wv.amount);
   scene.fog.color.copy(scene.background);
-  updateScenery(dt, clock, ang, camera, world.sun, wv, eventActive('rainbow'), rainLevel());
+  updateScenery(dt, clock, ang, camera, world.sun, wv, rainLevel());
   world.stars.material.opacity = THREE.MathUtils.clamp(1 - day * 2.2, 0, 1);
+  paintSky(dt,state.event?.id||null,camera,world.skyUniforms,scene,world,day);
   return day;
 }
 

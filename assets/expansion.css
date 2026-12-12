@@ -33,3 +33,67 @@
   #app #modal[data-view=admin] .shop-item{flex-wrap:wrap}
   #app #modal[data-view=admin] .adm-sky{padding:16px 9px 8px}
 }
+
+/* Observatório do Rick */
+#app #modal[data-view=admin].wide{width:min(1040px,95vw);--accent:#86ebce}
+#app #modal[data-view=admin] .adm-sky{padding-top:25px;border-bottom:3px solid #626bb6}
+#app #modal[data-view=admin] .adm-result{margin:0 0 10px}
+.adm-result:empty{display:none}
+.adm-result.failed{color:#ffc4bb;border-color:#ff8371}
+.trick-select{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end}
+.trick-select .adm-field{min-width:0;margin:0}
+.trick-categories,.rick-shortcuts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px}
+.trick-categories button,.rick-shortcuts button{flex:auto}
+.rick-shortcuts button{display:flex;align-items:center;gap:12px;justify-content:center}
+.rick-shortcuts img{width:64px;height:42px;object-fit:cover;image-rendering:pixelated}
+.trick-gallery,#app #modal[data-view=admin] .climate-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:10px 0 15px}
+.rick-item,.climate-card{
+  display:flex;min-width:0;background:#202e50;border:2px solid #0a1229;
+  box-shadow:inset 0 2px #ffffff18,0 2px #060e21;overflow:hidden;
+}
+.rick-item{gap:10px;padding:10px;border-top-color:var(--tint)}
+.rick-item img{width:30%;aspect-ratio:1;align-self:start;border:2px solid #101633;image-rendering:pixelated}
+.rick-caption{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px;text-align:left}
+.rick-caption strong{color:var(--tint,#ffe7ab);font:700 18px/1.1 var(--type)}
+.rick-caption p{font:500 15px/1.22 var(--type);color:#dbe5f8;margin:0 0 5px}
+.rick-launch{display:flex;align-items:center;gap:4px;justify-content:space-between;margin-top:auto;color:#afe9e3;font-size:15px}
+#app #modal[data-view=admin] .rick-launch button{background:#287067;color:#f5ffeb;padding:4px 12px;min-height:35px}
+.climate-card{flex-direction:column}
+.climate-card.running{border-color:#8feabf}
+.climate-card img{display:block;image-rendering:pixelated;width:100%;height:92px;object-fit:cover;object-position:50% 34%}
+.climate-card .rick-caption{padding:11px}
+.prank-hud{
+  position:fixed;left:50%;top:21%;transform:translateX(-50%);pointer-events:none;z-index:34;
+  padding:9px 14px 12px;background:#0e1c38ee;border:2px solid #081126;box-shadow:0 3px #06091cb3;
+  color:white;width:min(340px,89vw);text-align:center;font:600 15px/1.3 var(--type)
+}
+.prank-hud strong{display:block;font-size:19px;color:var(--ink)}
+.prank-hud i{display:block;position:absolute;inset:auto 0 0;height:4px;background:var(--ink);transform-origin:left}
+@media(max-width:915px){
+  .trick-gallery,#app #modal[data-view=admin] .climate-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  .trick-gallery,#app #modal[data-view=admin] .climate-gallery{grid-template-columns:minmax(0,1fr)}
+  .trick-select{grid-template-columns:1fr 1fr}
+  .trick-select .adm-field{grid-column:1/-1}
+  .trick-categories{display:grid;grid-template-columns:1fr 1fr}
+  #app #modal[data-view=admin] .trick-categories button{padding:6px 2px;font-size:14px}
+  .rick-item img{max-width:89px}
+  .rick-shortcuts img{width:39px;height:37px}
+  .climate-card img{height:83px}
+  .prank-hud{top:25%;font-size:13px}
+}
+
+.weather-arrival{
+  position:fixed;z-index:35;left:50%;top:14%;transform:translateX(-50%);pointer-events:none;
+  background:linear-gradient(100deg,#101a36f5,#141e39eb);color:#f6f7ed;
+  font:500 15px/1.3 var(--type);max-width:min(388px,84vw);width:max-content;
+  border:2px solid #0a1024;border-left:5px solid var(--sky);box-shadow:0 3px #060e21;padding:11px 14px
+}
+.weather-arrival strong{display:block;font:17px/1.3 var(--pixel-type);margin:0 0 5px;color:var(--sky)}
+body:has(.prank-hud:not([hidden])) .weather-arrival{display:none}
+#app #eventBanner{font:600 15px/1.2 var(--type);padding:6px 10px;pointer-events:none}
+@media(max-width:690px){
+  #app #eventBanner{top:116px;right:8px;left:auto;transform:none;max-width:49vw;font-size:13px}
+  .weather-arrival{top:28%;font-size:14px}
+}

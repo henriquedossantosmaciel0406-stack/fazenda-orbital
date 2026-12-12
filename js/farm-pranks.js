@@ -1,9 +1,11 @@
+import {tricks,stageTrick,hint} from './mischief.js';
 import * as THREE from 'three';
 import {geo,mat} from './world.js';
 import {state} from './state.js';
 import {play} from './audio.js';
 
 export const prankCatalog={
+  ...tricks,
   saucer:{name:'Abdução da vaca',group:'Cinema orbital',desc:'Uma nave recolhe uma vaca inflável e parte pelo céu.',duration:14,cinema:true},
   parade:{name:'Invasão dos patos',group:'Cinema orbital',desc:'Patinhos astronautas chegam em formação e desfilam.',duration:15,cinema:true},
   train:{name:'Expresso das cenouras',group:'Cinema orbital',desc:'Um trem de legumes percorre uma pista suspensa.',duration:16,cinema:true},
@@ -131,8 +133,20 @@ function build(kind,g){
   return {animate:t=>anim.forEach(fn=>fn(t)),radius,height};
 }
 function makeNotice(def){
-  const n=document.createElement('div');n.style.cssText='position:fixed;top:24%;left:50%;transform:translateX(-50%);z-index:44;pointer-events:none;padding:10px 18px;border:1px solid #739bb8;border-left:4px solid #f5cd82;background:#13283de8;color:#edf7ff;border-radius:5px;text-align:center;font:14px system-ui;box-shadow:0 8px 28px #0005;';
-  const title=document.createElement('strong');title.textContent=def.name;const sub=document.createElement('div');sub.textContent='Brincadeira do Rick · efeito temporário';sub.style.cssText='font-size:11px;color:#b4cadd;margin-top:4px';n.append(title,sub);document.body.append(n);return n;
+  const n=document.createElement('aside');n.className='prank-hud';
+  n.style.setProperty('--ink',def.color||'#ffd475');
+  const title=document.createElement('strong'),sub=document.createElement('span'),bar=document.createElement('i');
+  title.textContent=def.name;sub.textContent='Zoeira do Rick';n.append(title,sub,bar);
+  document.body.append(n);return n;
+}
+export function currentTrick(){
+  if(!active||!tricks[active.kind]||state.settings.friendPranks===false||state.prisonActive)return null;
+  const t=(performance.now()-active.start)*.001;
+  return t<active.def.duration?active:null;
+}
+export function jumpTrick(){
+  const a=currentTrick();
+  if(a&&++a.jumps>=3){play('mission');endPrank();}
 }
 export function endPrank(){
   if(!active)return;
@@ -152,8 +166,9 @@ export function startPrank(kind,scene,camera,plots){
   const center=camera.position.clone().addScaledVector(front,9);
   g.position.set(center.x,0,center.z);g.name='Brincadeira temporária / '+kind;
   try{
-    const detail=build(kind,g);detail.animate(reduced.matches?1.5:0);scene.add(g);
-    active={group:g,...detail,start:now,def,notice:makeNotice(def),label:null};cooldown=now+6000;
+    const detail=tricks[kind]?stageTrick(kind,g,camera):build(kind,g);
+    detail.animate(reduced.matches?1.5:0);scene.add(g);
+    active={kind,jumps:0,group:g,...detail,start:now,def,notice:makeNotice(def),label:null};cooldown=now+6000;
     play('prank_'+kind);return {ok:true,status:'started'};
   }catch(e){g.removeFromParent();g.traverse(o=>{if(o.material?.userData?.prankOwned)o.material.dispose();});console.warn('orbital-prank-model',e.name);return {ok:false,error:'Não foi possível montar a brincadeira.'};}
 }
@@ -162,8 +177,14 @@ export function tickPrank(){
   if(state.mode!=='play'||state.prisonActive||state.settings.friendPranks===false){endPrank();return;}
   const t=(performance.now()-active.start)/1000;
   if(t>=active.def.duration){endPrank();return;}
-  if(t>3&&active.notice){active.notice.remove();active.notice=null;}
-  if(!reduced.matches)active.animate(t);
+  if(tricks[active.kind]){
+    const n=active.notice;
+    const msg=hint(active.kind,t)+' · Pule 3 vezes ('+active.jumps+'/3) · '+Math.ceil(active.def.duration-t)+' s';
+    if(n.children[1].textContent!==msg)n.children[1].textContent=msg;
+    n.lastChild.style.transform='scaleX('+(1-t/active.def.duration)+')';
+    n.hidden=state.paused;
+  }else if(t>3&&active.notice){active.notice.remove();active.notice=null;}
+  if(!reduced.matches||tricks[active.kind])active.animate(t);
 }
 // Take separado da câmera do jogador, sem modificar movimento ou estado.
 export function renderPrankShot(renderer,frameMs=16){

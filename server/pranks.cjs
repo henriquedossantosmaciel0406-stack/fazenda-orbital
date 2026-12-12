@@ -1,6 +1,6 @@
 const {createHmac,randomUUID,timingSafeEqual}=require('node:crypto');
 const {fail}=require('./store.cjs');
-const allowed=new Set(['saucer','carrots','mushrooms','parade','train','moon','portal','balloon','jelly','disco','confetti','snow','bubbles','orchestra','prankStop','prison','prisonRelease']);
+const allowed=new Set(['crab','frog','traffic','honey','skate','snail','saucer','carrots','mushrooms','parade','train','moon','portal','balloon','jelly','disco','confetti','snow','bubbles','orchestra','prankStop','prison','prisonRelease']);
 function sign(payload){
   const secret=process.env.ORBITAL_SIGNING_KEY||process.env.BLOB_READ_WRITE_TOKEN||process.env.UPSTASH_REDIS_REST_TOKEN||process.env.KV_REST_API_TOKEN;
   if(!secret)throw fail(503,'O servidor não conseguiu autenticar a brincadeira.');

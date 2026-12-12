@@ -1,16 +1,17 @@
 import {state,save,hasOrbitalPass,waterCap,maxEnergy} from './state.js';
 import {CONFIG} from './config.js';
 import {api} from './cloud.js';
-import {netInfo,requestRoomAdmin} from './net.js';
-import {prankCatalog,prankNames} from './farm-pranks.js';
+import {netInfo,requestRoomAdmin,previewPrank} from './net.js';
+import {previews} from './observatory-art.js';
+import {prankCatalog} from './farm-pranks.js';
 import {triggerEvent,applyWorldCommand} from './events.js';
 import {el,openModal,modalId,refreshModal,closeModal,makeTabs,row,section,showToast} from './ui.js';
 import {openDronePanel} from './drones.js';
 import {openPrestige} from './prestige.js';
 
 const history=[],local=new Set(['orchard','refill','irrigate','cure','sample','ripen','greenhouse','fertilize','meteor','urgent','merchant']);
-const climates=['aurora','rain','rainbow','dew','pollen','solstice','frostfront','lenticular','solar','drought','tempest','vortex'];
-const events=['festival','boom','urgent','merchant','meteor'];
+const climates=['aurora','rain','rainbow','dew','pollen','solstice','frostfront','lenticular','solar','drought','tempest','vortex','pest','festival'];
+const events=['boom','urgent','merchant','meteor'];
 const time={dawn:'Amanhecer',noon:'Meio-dia',sunset:'Entardecer',night:'Noite'};
 const care={greenhouse:'Tratamento completo',irrigate:'Irrigar tudo',cure:'Curar doenças',refill:'Encher regador e bateria',orchard:'Encher o pomar',ripen:'Amadurecer canteiros',fertilize:'Avançar 25% do ciclo'};
 let busy=false;
@@ -65,7 +66,7 @@ function card(title,description){
 }
 export function showObservatory(back){
   if(!hasOrbitalPass())return;
-  let selection='',mutation='golden',playerId='',category='Cinema orbital',initialTab=0;
+  let selection='',mutation='golden',playerId='',category='Armadilhas',initialTab=0;
   const active=()=>modalId()==='admin'&&hasOrbitalPass();
   async function run(id,label){
     if(busy||!active())return;
@@ -112,11 +113,14 @@ export function showObservatory(back){
     header.append(el('strong',null,sky?CONFIG.events[sky.id].name+' · '+Math.ceil(sky.left)+' s':'Céu aberto'),
       el('span',null,'Dia '+state.day+' · '+hour),
       el('span',null,room.mode==='solo'?'Solo':'Sala '+room.code+' · '+room.players+' online'));
+    const shot=previews[sky?.id];
+    if(shot)header.style.backgroundImage='linear-gradient(0deg,#0b1232f2,#11162c2b),url("'+shot+'")';
     body.append(header);
-    const {box,index}=makeTabs(body,['Resumo','Clima e hora','Eventos','Cultivos','Jogadores ('+players.length+')','Histórico']);
+    const {box,index}=makeTabs(body,['Resumo','Clima e hora','Eventos','Cultivos','Zoeiras','Histórico']);
     initialTab=index;
-    const result=el('div','adm-result',busy?'Aguardando resposta…':history.length?history[0].scope+' · '+history[0].label:'Comandos de Rick');
-    result.setAttribute('role','status');body.append(result);
+    document.getElementById('modalHint').textContent=index===4?'Teste no Rick ou escolha um amigo da sala. As zoeiras podem ser desativadas nas configurações.':'Clima e horário afetam o mundo. Cultivos afetam sua fazenda.';
+    const result=el('div','adm-result',busy?'Aguardando resposta…':history.length?history[0].scope+' · '+history[0].label:'');
+    result.setAttribute('role','status');if(history.length&&!history[0].ok)result.classList.add('failed');box.prepend(result);
     const grid=el('div','admin-grid');
     const plots=crops(),growing=plots.filter(p=>!ready(p));
     function controls(parent,options){
@@ -134,6 +138,12 @@ export function showObservatory(back){
       controls(quick,{greenhouse:care.greenhouse,clear:'Abrir o céu'});
       const links=el('div','menu-list');
       links.append(command('Drones',openDronePanel),command('Técnicas',()=>openPrestige('techniques')));
+      const shortcuts=el('div','rick-shortcuts');
+      for(const [title,art,tab] of [['Zoeiras · '+Object.keys(prankCatalog).length,'frog',4],['Climas · '+climates.length,'aurora',1]]){
+        const b=command(title,()=>body.querySelectorAll('.tabs .tab')[tab].click()),img=el('img');
+        img.src=previews[art];img.alt='';b.prepend(img);shortcuts.append(b);
+      }
+      box.append(shortcuts);
       quick.append(links);grid.append(health,quick);box.append(grid);
     }else if(index===1||index===2){
       if(index===1){
@@ -141,8 +151,20 @@ export function showObservatory(back){
         for(const [id,title] of Object.entries({...time,clear:'Limpar céu'}))hours.append(command(title,()=>run(id,title)));
         box.append(hours);
       }
+      if(index===1)grid.classList.add('climate-gallery');
       for(const id of index===1?climates:events){
         const def=CONFIG.events[id];
+        if(index===1){
+          const tile=el('article','climate-card'),img=el('img'),caption=el('div','rick-caption');
+          const go=command(sky?.id===id?'Reiniciar':'Ativar',()=>run(id,def.name));
+          img.src=previews[id];img.alt='';
+          go.disabled=busy;go.setAttribute('aria-label',go.textContent+' '+def.name);
+          const footer=el('div','rick-launch');
+          footer.append(el('span',null,'Até '+def.duration+' s'),go);
+          caption.append(el('strong',null,def.name),el('p',null,def.text),footer);
+          if(sky?.id===id)tile.classList.add('running');
+          tile.append(img,caption);grid.append(tile);continue;
+        }
         grid.append(row({title:def.name,desc:def.text,tag:(local.has(id)?'Sua fazenda':'Mundo')+(def.duration?' · '+def.duration+' s':''),
           buttons:[{label:sky?.id===id?'Reiniciar':'Ativar',disabled:busy,onClick:()=>{run(id,def.name);return 'keep';}}]}));
       }
@@ -161,23 +183,50 @@ export function showObservatory(back){
       grid.append(field,variants);box.append(grid,section('Toda a fazenda'));
       controls(box,{orchard:care.orchard,refill:care.refill,irrigate:care.irrigate,cure:care.cure});
     }else if(index===4){
-      if(!players.length)box.append(el('p','adm-copy','Entre em uma sala com seus amigos para usar a assistência, as missões e os efeitos.'));
-      else{
-        const player=players.find(p=>p.id===playerId)||players[0];playerId=player.id;
-        const choose=el('div','admin-grid');
-        choose.append(picker('Jogador',players.map(p=>[p.id,p.nick]),playerId,v=>{playerId=v;refreshModal();}),
-          picker('Efeitos',[...new Set(Object.values(prankCatalog).map(d=>d.group))].map(v=>[v,v]),category,v=>{category=v;refreshModal();}));
-        const bar=el('div','adm-hours');
-        for(const [id,label] of Object.entries({irrigate:'Regar',cure:'Curar',prison:'Abduzir',prisonRelease:'Libertar',prankStop:'Parar efeito'}))
-          bar.append(command(label,()=>send(player,id,label)));
-        box.append(choose,bar);
-        for(const [id,def] of Object.entries(prankCatalog)){
-          if(def.group!==category)continue;
-          grid.append(row({title:prankNames[id]||def.name,tag:def.duration+' s',desc:def.desc,buttons:[{label:'Ativar',disabled:busy,onClick:()=>{send(player,id,def.name);return 'keep';}}]}));
-        }
-        box.append(grid);
+      const player=players.find(p=>p.id===playerId);
+      if(!player)playerId='';
+      const choose=el('div','trick-select');
+      choose.append(picker('Quem recebe',[['','Rick · testar em mim'],...players.map(p=>[p.id,p.nick+' · Nv. '+p.lvl])],playerId,v=>{playerId=v;refreshModal();}),
+        command('Atualizar sala',refreshModal,'secondary'));
+      const localPreview=(id,label)=>{
+        if(busy||!active())return;
+        const result=previewPrank(id);
+        if(!result.ok){log(result.error,'Teste',false);refreshModal();return;}
+        log(label,'Teste');
+        if(id==='prankStop')refreshModal();else closeModal();
+      };
+      const act=(id,label)=>player?send(player,id,label):localPreview(id,label);
+      choose.append(command('Parar efeito',()=>act('prankStop','Parar efeito'),'danger'));
+      box.append(choose);
+      const groups=el('div','trick-categories');
+      for(const group of new Set(Object.values(prankCatalog).map(d=>d.group))){
+        const tab=command(group,()=>{category=group;refreshModal();});
+        tab.setAttribute('aria-pressed',String(category===group));groups.append(tab);
       }
-      box.append(command('Atualizar jogadores',refreshModal));
+      box.append(groups);
+      const tips=category==='Armadilhas'?'Pule três vezes para escapar antes do fim.':'Efeitos visuais e sonoros temporários.';
+      box.append(el('p','adm-copy',(player?'Enviando para '+player.nick+'. ':players.length?'Teste no Rick. ':'Entre em uma sala para escolher um amigo. ')+tips));
+      const gallery=el('div','trick-gallery');
+      for(const [id,def] of Object.entries(prankCatalog)){
+        if(def.group!==category)continue;
+        const tile=el('article','rick-item');
+        tile.style.setProperty('--tint',def.color||'#b6bbf6');
+        const img=el('img');img.src=previews[id];img.alt='';
+        const detail=el('div','rick-caption');
+        detail.append(el('strong',null,def.name),el('p',null,def.desc));
+        const footer=el('div','rick-launch');
+        const go=command(player?'Enviar':'Testar',()=>act(id,def.name));
+        go.disabled=busy;go.setAttribute('aria-label',(player?'Enviar ':'Testar ')+def.name+(player?' para '+player.nick:''));
+        footer.append(el('span',null,def.duration+' s'),go);
+        detail.append(footer);tile.append(img,detail);gallery.append(tile);
+      }
+      box.append(gallery);
+      if(player){
+        const bar=el('div','adm-hours');
+        for(const [id,label] of Object.entries({irrigate:'Regar',cure:'Curar',prison:'Abduzir',prisonRelease:'Libertar'}))
+          bar.append(command(label,()=>send(player,id,label)));
+        box.append(section('Fazenda e prisão · '+player.nick),bar);
+      }
     }else{
       if(!history.length)box.append(el('p','adm-copy','Os últimos 32 comandos desta sessão aparecerão aqui.'));
       for(const h of history)box.append(row({title:h.label,desc:h.scope,tag:h.clock,tagCls:h.ok?'good':'bad'}));

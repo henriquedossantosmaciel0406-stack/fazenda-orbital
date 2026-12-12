@@ -1,6 +1,7 @@
+import {skyUniforms} from './sky-art.js';
 import * as THREE from 'three';
 
-const CELL=32, DROPS=156;
+const CELL=32, DROPS=315;
 // Células fixas cobrem o continente, as ilhas e os terrenos visitáveis.
 export function rainField(scene) {
   const group=new THREE.Group();group.name='Chuva no mundo';scene.add(group);
@@ -24,19 +25,19 @@ export function rainField(scene) {
       float speed=mix(13.,19.,rnd(key+54.2));
       float t=fract(uTime*speed/21.+rnd(key+23.3));
       float height=(1.-t)*21.;
-      float wind=0.16+max(0.,uRain-0.8)*(0.55+0.22*sin(uTime*1.7));
+      float wind=.105+max(0.,uRain-1.)*(.94+.26*sin(uTime*1.7));
       vec3 pos=vec3(ground.x-height*wind,height,ground.y-height*0.06);
       uvDrop=corner;
       #ifdef SPLASH
         float radius=0.025+(t*5.)*0.16;
-        pos=vec3(ground.x+corner.x*radius,0.37,ground.y+(corner.y*2.-1.)*radius);
+        pos=vec3(ground.x+corner.x*radius,0.32,ground.y+(corner.y*2.-1.)*radius);
         alpha=(1.-smoothstep(0.,0.19,t))*0.46*uRain;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
       #else
-        pos+=vec3(-wind,1.,-0.06)*corner.y*mix(0.40,0.89,rnd(key+74.));
+        pos+=vec3(-wind,1.,-0.06)*corner.y*mix(.39,.74,rnd(key+74.))*uRain;
         vec4 mv=modelViewMatrix*vec4(pos,1.);
-        mv.x+=corner.x*mix(0.018,0.034,rnd(key+93.));
-        alpha=(0.25+0.4*rnd(key+11.))*(1.-0.65*corner.y)*smoothstep(0.35,2.5,-mv.z)*uRain;
+        mv.x+=corner.x*mix(.016,.031,rnd(key+93.));
+        alpha=(0.32+0.41*rnd(key+11.))*(1.-0.65*corner.y)*smoothstep(0.35,2.5,-mv.z)*uRain;
         gl_Position=projectionMatrix*mv;
       #endif
     }`;
@@ -45,7 +46,7 @@ export function rainField(scene) {
     #ifdef SPLASH
       float d=length(vec2(uvDrop.x,uvDrop.y*2.-1.));a*=smoothstep(0.48,0.70,d)*(1.-smoothstep(0.76,1.,d));
     #endif
-    gl_FragColor=vec4(0.68,0.84,0.94,a);}`;
+    gl_FragColor=vec4(0.78,0.92,1.0,a);}`;
   const material=defines=>new THREE.ShaderMaterial({defines,uniforms,vertexShader:vertex,fragmentShader:frag,transparent:true,side:THREE.DoubleSide,depthWrite:false});
   const streaks=material({}),splashes=material({SPLASH:1}),tiles=new Map();
   function cover(x0,x1,z0,z1){
@@ -60,7 +61,7 @@ export function rainField(scene) {
   for(const [dx,dz] of [[245,0],[0,345],[245,345],[-245,0],[-245,345]])cover(dx-110,dx,dz-245,dz+20);
   let nextCull=0;
   return {
-    quality(q){geometry.setDrawRange(0,6*(q==='baixa'?62:q==='media'?106:DROPS));},
+    quality(q){geometry.setDrawRange(0,6*(q==='baixa'?128:q==='media'?224:DROPS));},
     update(dt,amount,viewer){
       group.visible=amount>0.015;if(!group.visible){nextCull=0;return;}
       uniforms.uTime.value=(uniforms.uTime.value+dt)%20000;uniforms.uRain.value=amount;
@@ -101,7 +102,7 @@ function vaporMap(){
 
 export function cloudField(scene){
   const group=new THREE.Group();scene.add(group);
-  const uniforms={vapor:{value:vaporMap()},wind:{value:new THREE.Vector2()},evolution:{value:0},
+  const uniforms={cloudAlpha:skyUniforms.cloudAlpha,cloudTint:skyUniforms.cloudTint,power:skyUniforms.power,vapor:{value:vaporMap()},wind:{value:new THREE.Vector2()},evolution:{value:0},
     frontMix:{value:new THREE.Vector3()},cover:{value:0},squall:{value:0},lowDetail:{value:false},sunDir:{value:new THREE.Vector2()},lit:{value:new THREE.Color()},base:{value:new THREE.Color()}};
   const density=`
     uniform sampler2D vapor;uniform vec2 wind,sunDir;uniform float cover,evolution,squall;
@@ -140,7 +141,7 @@ export function cloudField(scene){
   const surface=new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
     vertexShader:`varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
     fragmentShader:density+`
-      varying vec3 wp;uniform vec3 lit,base;
+      varying vec3 wp;uniform vec3 lit,base,cloudTint;uniform float cloudAlpha,power;
       void main(){
         float d=density(wp.xz);
         float haze=1.-smoothstep(270.,510.,distance(wp.xz,cameraPosition.xz));
@@ -155,7 +156,8 @@ export function cloudField(scene){
         ink+=edge*(frontMix.x*vec3(.13,.21,.23)+frontMix.y*vec3(.14,.05,.18));
         float nacre=.5+.5*sin(wp.z*.14+wp.x*.055+evolution*9.);
         ink+=frontMix.z*edge*mix(vec3(.18,.07,.09),vec3(.03,.18,.15),nacre);
-        gl_FragColor=vec4(ink,a);
+        ink=mix(ink,cloudTint*(.33+.67*relief),.61*power);
+        gl_FragColor=vec4(ink,a*cloudAlpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`});
@@ -169,20 +171,6 @@ export function cloudField(scene){
     sh.fragmentShader='varying vec2 cloudXZ;\n'+density+'\n'+sh.fragmentShader.replace('#include <alphatest_fragment>','#include <alphatest_fragment>\nif(density(cloudXZ)<.59)discard;');
   };
   veil.customDepthMaterial=depth;
-  const curtain=new THREE.Mesh(new THREE.CylinderGeometry(195,197,48,64,1,true),
-    new THREE.ShaderMaterial({
-      uniforms:{phase:{value:0}},side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-      vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec2 vUv;uniform float phase;
-        void main(){float a=vUv.x*6.2831853;
-          float foot=.27+.10*sin(4.*a+phase)+.08*sin(9.*a-phase*.6);
-          float y=vUv.y-foot;
-          float band=smoothstep(0.,.08,y)*(1.-smoothstep(.08,.55,y));
-          float folds=.60+.24*sin(34.*a+phase)+.13*sin(83.*a-phase);
-          gl_FragColor=vec4(mix(vec3(.20,.91,.61),vec3(.61,.39,.92),smoothstep(.0,.40,y)),band*folds*.66);
-        }`
-    }));
-  curtain.position.set(0,59,-14);curtain.visible=false;group.add(curtain);
   const shade=new THREE.Color(0xa2afcb),stormShade=new THREE.Color(0x565f79);
   const day=new THREE.Color(0xfffbef),night=new THREE.Color(0x7987aa),dusk=new THREE.Color(0xffc29c);
   const iceLight=new THREE.Color(0xe3faff),vortexBase=new THREE.Color(0x4d467b),pearlLight=new THREE.Color(0xffdbbd);
@@ -197,8 +185,6 @@ export function cloudField(scene){
     const gust=uniforms.squall;
     gust.value+=((event==='tempest'?1:0)-gust.value)*(1-Math.exp(-dt*.34));
     gustTime+=dt;
-    curtain.visible=event==='aurora';
-    if(curtain.visible)curtain.material.uniforms.phase.value+=dt*.36;
     const a=time*Math.PI/12, daylight=THREE.MathUtils.smoothstep(-Math.cos(a),-.18,.25);
     const sunset=1-THREE.MathUtils.smoothstep(Math.abs(Math.cos(a)),0,.38);
     uniforms.cover.value=amount;

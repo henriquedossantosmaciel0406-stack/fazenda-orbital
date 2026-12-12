@@ -13,7 +13,7 @@ import { waterJet } from './water.js';
 // Transporte: WebRTC (PeerJS) por padrao; com ?net=local usa BroadcastChannel (duas abas do mesmo navegador, para testes).
 import { relayAddress, fixedRelay, setRelayAddress, connectRelay } from './relay.js';
 import * as THREE from 'three';
-import { state, bus, save, stockFree, HOTBAR } from './state.js';
+import { state, bus, save, stockFree, HOTBAR, hasOrbitalPass } from './state.js';
 import { CONFIG } from './config.js';
 import { geo, mat, glow, makeLabel, createStructureModel, applyStructureLevel, animateStructure } from './world.js';
 import { addOutline } from './toon.js';
@@ -21,7 +21,7 @@ import { vcMat } from './optimize.js';
 import { plotGeometry, cropGeometry, treeGeometry, receiveDragonBreath } from './game.js';
 import { showToast, openModal, closeModal, el, row, setNetChip } from './ui.js';
 import { play } from './audio.js';
-import { applyWorldCommand, restoreEventVisuals } from './events.js';
+import { applyPest, applyWorldCommand, restoreEventVisuals } from './events.js';
 
 const PREFIX = 'fazorb-v2-', MAX_REMOTE = 5;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -321,7 +321,7 @@ function handle(fromId, m) {
   if (m.t === 'full') { N.admission?.reject(new Error('Sala cheia (6 jogadores).')); showToast('Sala cheia (máximo de 6 jogadores)', 'bad'); leave(true); return; }
   if (m.t === 'sync') {
     if (N.mode==='guest' && m.id===N.hostId && Number.isFinite(m.time) &&
-        (!m.ev || (Object.hasOwn(CONFIG.events,m.ev.id) && Number.isFinite(m.ev.left))) &&
+        (!m.ev || (CONFIG.events[m.ev.id]?.kind==='climate' && Number.isFinite(m.ev.left))) &&
         (!m.boom || (Object.hasOwn(CONFIG.crops,m.boom.crop) && Number.isFinite(m.boom.mult) && Number.isFinite(m.boom.left)))) applySync(m);
     return;
   }
@@ -476,10 +476,12 @@ function applySync(m) {
   if(Number.isFinite(m.merchantLeft))state.merchantUntil=Date.now()+Math.min(180000,Math.max(0,m.merchantLeft));
   state.nextEventIn = Math.max(state.nextEventIn, 90); // convidado nao sorteia eventos proprios
   const cur = state.event ? state.event.id : null, next = m.ev ? m.ev.id : null;
-  if (cur !== next) {
+  if(cur!==next || (next==='pest'&&m.ev.left>state.event.left+8)){
+    if(cur==='pest')applyPest(false);
+    if(next==='pest')applyPest(true);
     state.event = m.ev ? { id: m.ev.id, left: m.ev.left } : null;
     restoreEventVisuals();
-    if (next && CONFIG.events[next]) showToast(CONFIG.events[next].text, next === 'rain' ? 'good' : 'bad');
+
   } else if (state.event) state.event.left = m.ev.left;
   state.boom = m.boom ? { crop: m.boom.crop, mult: m.boom.mult, left: m.boom.left } : null;
 }
@@ -609,7 +611,10 @@ const usedTickets=new Set();
 const prankCasts=new Map(),prankResults=new Map();
 function playPrank(command){
   if(!Object.hasOwn(prankNames,command))return;
-  if(command==='prison')return offerPrison();
+  if(command==='prison'){
+    if(state.settings.friendPranks===false)return {ok:false,error:'O jogador desativou as zoeiras.'};
+    return offerPrison();
+  }
   if(command==='prisonRelease')return cancelPrison();
   return startPrank(command,scene,camera,state.plots);
 }
@@ -786,6 +791,10 @@ export function openMultiplayer() {
 }
 
 // ---------------------------------------------------------------- Ciclo
+export function previewPrank(kind){
+  if(!hasOrbitalPass())return {ok:false,error:'Exclusivo de Rick.'};
+  return startPrank(kind,scene,camera,state.plots);
+}
 export function initNet(sceneRef, cameraRef, getNick, worldRef) {
   scene = sceneRef; camera = cameraRef; nickOf = getNick;
   world = worldRef;

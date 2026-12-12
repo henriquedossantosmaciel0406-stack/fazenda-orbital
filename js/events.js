@@ -26,7 +26,7 @@ const TARGETS = {
   rainbow: { color: new THREE.Color(0xFFC4EE), amount: 0.14, light: 1.1 },
   festival:{ color: new THREE.Color(0xFFD98A), amount: 0.16, light: 1.1 }
 };
-let bannerTimer = 0, solarFlashTimer = 0;
+let bannerTimer = 0;
 
 // ---- Multiplicadores consultados por outros sistemas ----
 export const growthEventMult = () => (eventActive('lenticular') ? 1.15 : eventActive('rain') ? 1.5 : eventActive('rainbow') ? 1.25 : eventActive('solstice') ? 1.20 : 1);
@@ -67,13 +67,8 @@ export function triggerEvent(id) {
     if(state.event)endClimate();
     const bad = !GOOD.has(id);
     state.event = { id, left: def.duration * (bad ? 1 - 0.4 * mitigation() : 1) };
-    if (id === 'pest') {
-      const chance = 0.6 * (1 - mitigation());
-      state.plots.forEach(p => { if (p.crop && Math.random() < chance) { p.sick = true; p.dirty = true; } });
-    }
-    // Os arcos solares substituem os clarões de tela.
-    showToast(def.text, bad ? 'bad' : 'good');
-    // A assinatura do evento controla o áudio de entrada.
+    if(id==='pest')applyPest(true);
+    // O aviso de entrada e o áudio são disparados pelo evento compartilhado.
   } else if (id === 'boom') {
     const eligible = CONFIG.cropOrder.filter(k => CONFIG.crops[k].level <= state.level && state.prestige.rank >= (CONFIG.crops[k].prestige || 0));
     const crop = eligible[Math.floor(Math.random() * eligible.length)];
@@ -102,10 +97,16 @@ export function triggerEvent(id) {
   bus.emit('eventStart', id);
 }
 
+export function applyPest(start){
+  const chance=.6*(1-mitigation());
+  for(const p of state.plots){
+    if(start? (p.crop&&Math.random()<chance) : p.sick){p.sick=start;p.dirty=true;}
+  }
+}
 export function endClimate() {
   if(!state.event)return;
   const id = state.event.id;
-  if (id === 'pest') state.plots.forEach(p => { if (p.sick) { p.sick = false; p.dirty = true; } });
+  if(id==='pest')applyPest(false);
   showToast(CONFIG.events[id].name + ' terminou', 'info');
   state.event = null;
   setRain(0);
@@ -140,7 +141,7 @@ export function updateEvents(dt) {
   }
 
   // Visual do clima
-  const t = TARGETS[state.event ? state.event.id : 'none'];
+  const t = TARGETS[state.event?.id] || TARGETS.none;
   const k = Math.min(1, dt * 1.2);
   weatherVisual.color.lerp(t.color, k);
   weatherVisual.amount += (t.amount - weatherVisual.amount) * k;
@@ -154,7 +155,7 @@ export function updateEvents(dt) {
     bannerTimer = 0.4;
     if (state.event) {
       const bad = !GOOD.has(state.event.id);
-      setBanner(CONFIG.events[state.event.id].text + '  ' + Math.ceil(state.event.left) + 's', bad ? 'bad' : 'good');
+      setBanner(CONFIG.events[state.event.id].name+' · '+Math.ceil(state.event.left)+' s', bad ? 'bad' : 'good');
     } else if (state.boom) setBanner('MERCADO EM ALTA: ' + CONFIG.crops[state.boom.crop].name + ' x' + state.boom.mult.toFixed(1) + '  ' + Math.ceil(state.boom.left) + 's', 'gold');
     else setBanner(null);
   }

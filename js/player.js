@@ -1,3 +1,5 @@
+import {currentTrick,jumpTrick} from './farm-pranks.js';
+import {movement} from './mischief.js';
 import {touchesSolid} from './collision.js';
 // Jogador em primeira pessoa: movimento WASD (corrigido), colisao deslizante, zoom, hotbar e passos.
 import * as THREE from 'three';
@@ -67,13 +69,13 @@ export function createPlayer(camera, dom) {
   const fwd = new THREE.Vector3();
   let stepTimer = 0, lift=0, verticalSpeed=0;
   const baseFov = 72;
-  let fov = baseFov;
+  let fov = baseFov, slideX=0,slideZ=0;
 
   addEventListener('keydown', e => {
     keys[e.code] = true;
     if (state.mode !== 'play' || isModalOpen()) return;
     if(e.code==='Space' && !e.repeat && !state.paused && (touch || controls.isLocked) && lift===0){
-      e.preventDefault(); verticalSpeed=6.5;
+      e.preventDefault(); verticalSpeed=6.5;slideX=slideZ=0;jumpTrick();
     }
     const m = /^Digit([1-9])$/.exec(e.code);
     if (m) { const i = state.hotbarPage * CONFIG.hotbarPageSize + Number(m[1]) - 1; if (i < HOTBAR.length) selectSlot(i); }
@@ -106,20 +108,27 @@ export function createPlayer(camera, dom) {
       resetOnPause();
       controls.pointerSpeed = state.settings.mouseSens;
       if (state.mode !== 'play' || state.paused) return;
+      const trick=currentTrick(),kind=trick?.kind,age=trick?(performance.now()-trick.start)*.001:0;
+      if(kind!=='skate')slideX=slideZ=0;
       const forward = stickY + Number(!!keys.KeyW || !!keys.ArrowUp) - Number(!!keys.KeyS || !!keys.ArrowDown);
-      const right = stickX + Number(!!keys.KeyD || !!keys.ArrowRight) - Number(!!keys.KeyA || !!keys.ArrowLeft);
-      verticalSpeed-=17.5*dt;
+      const right = (kind==='crab'?-1:1)*(stickX + Number(!!keys.KeyD || !!keys.ArrowRight) - Number(!!keys.KeyA || !!keys.ArrowLeft));
+      verticalSpeed-=(kind==='frog'?10.85:17.5)*dt;
       lift=Math.max(0,lift+verticalSpeed*dt);
       if(lift===0)verticalSpeed=0;
       camera.position.y = CONFIG.player.height+lift;
-      if (!forward && !right) { stepTimer = 0.15; return; }
+      if (!forward && !right && Math.abs(slideX)+Math.abs(slideZ)<.025) { stepTimer = 0.15; return; }
       const running = !!(keys.ShiftLeft || keys.ShiftRight);
-      const speed = CONFIG.player.speed * (dragonActive()?3:state.activePet==='fox'?1.15:1) * (running ? CONFIG.player.runMultiplier : 1) * (1 + (state.speedLevel - 1) * 0.12);
+      const speed = movement(kind,age,lift===0) * CONFIG.player.speed * (dragonActive()?3:state.activePet==='fox'?1.15:1) * (running ? CONFIG.player.runMultiplier : 1) * (1 + (state.speedLevel - 1) * 0.12);
       camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
       // frente = fwd, direita = (-fz, fx)
       let dx = fwd.x * forward + -fwd.z * right, dz = fwd.z * forward + fwd.x * right;
       const len = Math.max(1,Math.hypot(dx,dz));
-      dx = dx / len * speed * dt; dz = dz / len * speed * dt;
+      dx = dx / len * speed; dz = dz / len * speed;
+      if(kind==='skate'&&lift===0){
+        const grip=1-Math.exp(-dt*(forward||right?4.9:3.45));
+        slideX+=(dx-slideX)*grip;slideZ+=(dz-slideZ)*grip;dx=slideX;dz=slideZ;
+      }
+      dx*=dt;dz*=dt;
       const p = camera.position;
       if (!blocked(p.x + dx, p.z, world)) p.x += dx;   // desliza nas paredes: eixos separados
       if (!blocked(p.x, p.z + dz, world)) p.z += dz;

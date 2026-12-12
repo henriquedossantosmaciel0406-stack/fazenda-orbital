@@ -150,12 +150,13 @@ export function selectSlot(index) {
 
 function setText(id, v) { const e = $(id); if (e && e.textContent !== String(v)) e.textContent = v; }
 
-function weatherText() {
-  const parts = [];
-  if (state.event) parts.push(CONFIG.events[state.event.id].name.toUpperCase() + ' ' + Math.ceil(state.event.left) + 's');
-  if (state.boom) parts.push('ALTA: ' + CONFIG.crops[state.boom.crop].name.toUpperCase());
-  return parts.length ? parts.join('  |  ') : 'CEU LIMPO';
-}
+const climateHints={
+  rain:'Crescimento +50%',rainbow:'Crescimento +25%',tempest:'Recarga de água',
+  dew:'Umidade duradoura',aurora:'Energia +45%',solstice:'Crescimento +20%',
+  solar:'Energia reduzida',pest:'Regue para curar',vortex:'Energia reduzida',
+  drought:'Solo secando',frostfront:'Mais geadas',pollen:'Mais mutações',
+  lenticular:'Crescimento +15%',festival:'Vendas +25%'
+};
 
 export function updateHUD() {
   if (!hotbarBuilt) buildHotbar();
@@ -188,7 +189,9 @@ export function updateHUD() {
   const dr = { active: 0, charging: 0, dead: 0 };
   state.drones.forEach(d => { dr[d.status] = (dr[d.status] || 0) + 1; });
   showChip('drone', !state.drones.length ? '' : dr.dead ? dr.dead + ' drone sem energia' : state.drones.length + (state.drones.length > 1 ? ' drones' : ' drone'), dr.dead ? 'bad' : '');
-  showChip('weather', state.event ? CONFIG.events[state.event.id].name + ' ' + Math.ceil(state.event.left) + 's' : state.boom ? 'Alta: ' + CONFIG.crops[state.boom.crop].name : '', state.event ? (state.event.id === 'rain' ? 'good' : 'bad') : 'gold');
+  const climate=state.event?.id;
+  const warning=['vortex','solar','drought','pest'].includes(climate);
+  showChip('weather',climateHints[climate]||(state.boom?'Alta de preços':''),climate?(warning?'bad':'good'):'gold');
   const ready = state.contracts.active.filter(c => c.progress >= c.amount).length;
   showChip('contracts', ready ? ready + (ready > 1 ? ' contratos prontos' : ' contrato pronto') : '', 'gold');
   const used = stockUsed(), lim = stockLimit();
@@ -500,7 +503,7 @@ export function openSettings() {
       const scare=el('div','setting');scare.append(el('span',null,'Susto do Vórtice Violeta'));
       const toggle=el('button',state.settings.vortexScare!==false?'active':'',state.settings.vortexScare!==false?'Ativado':'Desativado');toggle.type='button';toggle.setAttribute('aria-pressed',String(state.settings.vortexScare!==false));
       toggle.onclick=()=>{state.settings.vortexScare=state.settings.vortexScare===false;save();refreshModal();};scare.append(toggle);body.append(scare,el('p','hint','Susto 2D em pixel art com efeito sonoro no volume do jogo. O olho em pixel art permanece visível no céu.'));
-      const prank=el('div','setting');prank.append(el('span',null,'Brincadeiras visuais dos amigos'));
+      const prank=el('div','setting');prank.append(el('span',null,'Zoeiras dos amigos e efeitos de movimento'));
       const allow=el('button',state.settings.friendPranks!==false?'active':'',state.settings.friendPranks!==false?'Ativadas':'Desativadas');allow.type='button';allow.setAttribute('aria-pressed',String(state.settings.friendPranks!==false));allow.onclick=()=>{state.settings.friendPranks=state.settings.friendPranks===false;save();refreshModal();};prank.append(allow);body.append(prank);
       body.append(menuButton('Voltar', () => {if(state.mode==='play')save();back();}, 'secondary'));
     }
