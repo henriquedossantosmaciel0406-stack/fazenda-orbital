@@ -80,7 +80,7 @@ function adminAction(a,data,roomOnly=false){
   if(a.nick.toLowerCase()!=='rick')throw fail(403,'Comando exclusivo de Rick.');
   const commands=['clear','dawn','noon','sunset','night'];
   const events=['tempest','aurora','rain','rainbow','festival','solar','drought','boom','dew','pollen','solstice','frostfront','vortex','lenticular'];
-  if(!roomOnly){commands.push('field-technique','dragonfire','orchard','refill','irrigate','cure', 'sample');events.push('meteor','urgent','merchant');}
+  if(!roomOnly){commands.push('field-technique','dragonfire','orchard','refill','irrigate','cure','sample','ripen','greenhouse','fertilize');events.push('meteor','urgent','merchant');}
   if(commands.includes(data.command))return {command:data.command};
   if(events.includes(data.event))return {event:data.event};
   throw fail(400,'Comando desconhecido.');

@@ -1,0 +1,35 @@
+#app #modal[data-view=admin] .adm-sky{
+  display:flex;gap:8px 20px;align-items:end;flex-wrap:wrap;
+  padding:35px 14px 12px;margin:0 0 12px;border:2px solid var(--deep);
+  background:linear-gradient(0deg,#0c1233ed,transparent),url("scenes/observatory.png") center 55%/cover;
+  image-rendering:pixelated;font-size:16px
+}
+.adm-sky strong{color:#ffe193;font-size:19px;margin-right:auto}
+#app #modal[data-view=admin] .shop-item{align-items:center;gap:9px;overflow-wrap:anywhere}
+#app #modal[data-view=admin] .menu-list{margin:10px 0}
+#app #modal[data-view=admin] .tabs .tab{padding:8px 10px}
+#app #modal[data-view=admin] .tabs .tab.active{background:var(--accent);color:var(--deep)}
+#app #modal[data-view=admin] .adm-hours{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 12px}
+#app #modal[data-view=admin] .adm-hours button{flex:auto;color:#ffe59e}
+.adm-result{background:var(--deep);padding:8px 11px;margin:12px 0 8px;color:var(--leaf);border-left:3px solid var(--leaf);overflow-wrap:anywhere}
+.adm-field{display:grid;gap:4px;font-weight:700;font-size:14px;color:var(--foam);margin-bottom:9px}
+.adm-field select{background:var(--deep);color:white;border:2px solid var(--rim);padding:10px;font:600 16px var(--type);width:100%;min-width:0}
+.adm-metric{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff20;padding:8px}
+.adm-metric b{color:var(--leaf)}
+.adm-copy{font:500 15px/1.3 var(--type);color:var(--foam);margin-bottom:9px}
+.atlas-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,1fr);gap:18px;align-items:center}
+.atlas-chart{width:100%;height:auto;display:block;image-rendering:pixelated;border:3px solid var(--deep)}
+.atlas-list{display:grid;gap:4px}
+.atlas-list strong{font-size:19px;color:var(--sun)}
+.atlas-point{display:flex;justify-content:space-between;gap:6px;text-align:left}
+.atlas-point span{color:var(--leaf)}
+#routeHint{background:#131d3bee;border:2px solid #91d9b4;color:#fff4cc;padding:4px 7px;font:700 14px var(--type);max-width:48vw}
+@media(max-width:680px){
+  .atlas-columns{display:block}
+  .atlas-chart{width:min(100%,290px);margin:0 auto 10px}
+  #app #modal[data-view=admin] .tabs .tab{padding:6px 7px;font-size:14px}
+  #app #modal[data-view=admin] .menu-list{grid-template-columns:1fr 1fr}
+  #app #modal[data-view=admin] .admin-grid{grid-template-columns:minmax(0,1fr)}
+  #app #modal[data-view=admin] .shop-item{flex-wrap:wrap}
+  #app #modal[data-view=admin] .adm-sky{padding:16px 9px 8px}
+}

@@ -13,8 +13,12 @@ export const CONFIG = {
   crystalPrice: 70,
   farmArea: { x0: -100, x1: -10, z0: -100, z1: 14 },
 
-  cropOrder: ['lettuce', 'strawberry', 'carrot', 'corn', 'tomato', 'mushroom', 'grape', 'flower', 'pumpkin', 'melon', 'pepper', 'lotus', 'radish', 'okra', 'pineapple', 'prism', 'sunflower', 'voidberry', 'miralume','heliobell','nixpearl','sundial','spiralpod','moonfan'],
+  cropOrder: ['lettuce', 'strawberry', 'carrot', 'corn', 'tomato', 'mushroom', 'grape', 'flower', 'pumpkin', 'melon', 'pepper', 'lotus', 'radish', 'okra', 'pineapple', 'prism', 'sunflower', 'voidberry', 'miralume','heliobell','nixpearl','sundial','spiralpod','moonfan','bluebell','pitaya','cocoa','saffron'],
   crops: {
+    bluebell:{name:'Campânula de orvalho',species:'Flores pendentes',short:'ORV',trait:'Cresce 40% mais depressa das 5h às 10h.',growthAt:t=>t>=5&&t<10?1.4:1,seedCost:14,sellPrice:32,growTime:39,waterUse:1,color:0x609bff,level:2,xp:14,rp:1},
+    pitaya:{name:'Pitaya cometa',species:'Cacto frutífero',short:'PIT',trait:'Com pouca água, o crescimento tem bônus de 45%.',growthAt:(_,w)=>w<=3?1.45:1,seedCost:39,sellPrice:96,growTime:80,waterUse:2,color:0xff4586,level:4,xp:32,rp:2},
+    cocoa:{name:'Cacau vulcânico',species:'Vagens de cacau',short:'CAC',trait:'Cresce 20% mais rápido com pelo menos 5 de umidade.',growthAt:(_,w)=>w>=5?1.2:1,seedCost:94,sellPrice:235,growTime:132,waterUse:4,color:0xde542d,level:6,xp:63,rp:4},
+    saffron:{name:'Açafrão do ocaso',species:'Crocus violeta',short:'OCA',trait:'Crescimento em dobro das 16h às 19h.',growthAt:t=>t>=16&&t<19?2:1,seedCost:290,sellPrice:737,growTime:227,waterUse:6,color:0x9b68ed,level:9,xp:167,rp:8},
     sundial:{species:'Flor de relógio solar',trait:'Cresce 25% mais rápido entre 8h e 16h.',growthAt:hour=>hour>=8&&hour<16?1.25:1,name:'Calêndula-relógio',short:'SOL',seedCost:22,sellPrice:48,growTime:52,waterUse:2,color:0xffaa42,level:3,xp:19,rp:2},
     spiralpod:{species:'Trepadeira helicoidal',trait:'Cresce 30% mais rápido com 6 ou mais unidades de umidade.',growthAt:(_hour,water)=>water>=6?1.3:1,name:'Vagem helicoidal',short:'HELX',seedCost:72,sellPrice:169,growTime:109,waterUse:4,color:0x67ded2,level:5,xp:48,rp:3},
     moonfan:{species:'Folhas em leque',trait:'Cresce 35% mais rápido entre 18h e 6h.',growthAt:hour=>hour>=18||hour<6?1.35:1,name:'Leque de Selene',short:'SEL',seedCost:145,sellPrice:368,growTime:174,waterUse:5,color:0xc6a2ff,level:7,xp:90,rp:5},
@@ -32,13 +36,13 @@ export const CONFIG = {
     mushroom:   { name: 'Cogumelo nebulosa', short: 'COG', seedCost: 55,  sellPrice: 146,  growTime: 90,  waterUse: 4, color: 0xB26BFF, level: 4,  xp: 40,  rp: 3 },
     grape:      { name: 'Uva cometa',        short: 'UVA', seedCost: 70,  sellPrice: 181,  growTime: 100, waterUse: 4, color: 0x8E6BFF, level: 5,  xp: 50,  rp: 3 },
     flower:     { name: 'Flor orbital',      short: 'FLO', seedCost: 90,  sellPrice: 246,  growTime: 125, waterUse: 5, color: 0xFF6BE0, level: 5,  xp: 65,  rp: 4 },
-    pumpkin:    { name: 'Abobora aurora',    short: 'ABO', seedCost: 115, sellPrice: 316,  growTime: 140, waterUse: 5, color: 0xFFB347, level: 6,  xp: 80,  rp: 5 },
+    pumpkin:    { name: 'Abóbora aurora',    short: 'ABO', seedCost: 115, sellPrice: 316,  growTime: 140, waterUse: 5, color: 0xFFB347, level: 6,  xp: 80,  rp: 5 },
     melon:      { name: 'Melancia lunar',    short: 'MEL', seedCost: 150, sellPrice: 416,  growTime: 170, waterUse: 6, color: 0x6BFFB0, level: 7,  xp: 100, rp: 6 },
     pepper:     { name: 'Pimenta nova',      short: 'PIM', seedCost: 210, sellPrice: 554,  growTime: 190, waterUse: 6, color: 0xFF3B3B, level: 8,  xp: 130, rp: 7 },
-    prism:      { name: 'Feijao prisma',    short: 'PRI', seedCost: 900,  sellPrice: 1463, growTime: 250, waterUse: 6, color: 0x63F2D2, level: 6,  xp: 240, rp: 10, prestige: 1 },
+    prism:      { name: 'Feijão prisma',    short: 'PRI', seedCost: 900,  sellPrice: 1463, growTime: 250, waterUse: 6, color: 0x63F2D2, level: 6,  xp: 240, rp: 10, prestige: 1 },
     sunflower:  { name: 'Girassol solar',    short: 'GIR', seedCost: 1500, sellPrice: 2310, growTime: 300, waterUse: 7, color: 0xFFC53D, level: 8,  xp: 340, rp: 12, prestige: 2 },
     voidberry:  { name: 'Baga do vazio',     short: 'VAZ', seedCost: 2400, sellPrice: 3619, growTime: 360, waterUse: 8, color: 0x7A5CFF, level: 10, xp: 480, rp: 14, prestige: 3 },
-    lotus:      { name: 'Lotus estelar',     short: 'LOT', seedCost: 340, sellPrice: 886, growTime: 240, waterUse: 8, color: 0x7FE9FF, level: 10, xp: 200, rp: 9 }
+    lotus:      { name: 'Lótus estelar',     short: 'LOT', seedCost: 340, sellPrice: 886, growTime: 240, waterUse: 8, color: 0x7FE9FF, level: 10, xp: 200, rp: 9 }
   },
 
   // Mutacoes: sorteadas ao plantar; a planta mutante brilha e rende itens especiais (mais valiosos).
@@ -61,18 +65,20 @@ export const CONFIG = {
   mutationOrder: ['satellite','corona','eclipse','geode','rime','firefly', 'rainbow', 'tidal', 'shadow', 'crystal', 'pearly', 'giant', 'golden'], // checadas da mais rara para a mais comum
 
   // Arvores frutiferas: plantadas em qualquer lugar livre; dao varios frutos repetidamente.
-  treeOrder: ['apple', 'orange', 'peach', 'cherry', 'coconut', 'crystaltree', 'pear', 'starfruit','lanterntree','ringfig'],
+  treeOrder: ['apple', 'orange', 'peach', 'cherry', 'coconut', 'crystaltree', 'pear', 'starfruit','lanterntree','ringfig','lemon','pomegranate'],
   trees: {
+    lemon:{name:'Limoeiro de limonada',fruit:'Limão de luz',short:'LIM',saplingCost:165,level:3,growTime:92,fruitEvery:28,maxFruits:5,price:22,crown:0x73b840,fruitColor:0xffdc34,xp:3},
+    pomegranate:{name:'Romãzeira de Marte',fruit:'Romã marciana',short:'ROM',saplingCost:590,level:7,growTime:143,fruitEvery:43,maxFruits:7,price:87,crown:0x2e9079,fruitColor:0xe82458,xp:7},
     lanterntree:{name:'Salgueiro-lampião',fruit:'Lampião de mel',short:'LAM',saplingCost:370,level:5,growTime:119,fruitEvery:39,maxFruits:6,price:44,crown:0x538d80,fruitColor:0xffba52,xp:5},
     ringfig:{name:'Figueira de Saturno',fruit:'Figo anelado',short:'FIG',saplingCost:1050,level:9,growTime:178,fruitEvery:58,maxFruits:7,price:139,crown:0x787eb0,fruitColor:0xef889f,xp:9},
     pear:        { name: 'Pereira de névoa', fruit: 'Pera de névoa', short: 'PER', saplingCost: 240, level: 4, growTime: 102, fruitEvery: 24, maxFruits: 5, price: 25, crown: 0x6AB29E, fruitColor: 0xDEE984, xp: 4 },
     starfruit:   { name: 'Caramboleira astral', fruit: 'Carambola astral', short: 'AST', saplingCost: 880, level: 9, growTime: 168, fruitEvery: 48, maxFruits: 7, price: 144, crown: 0x538A64, fruitColor: 0xFFBC3D, xp: 9 },
-    apple:       { name: 'Macieira cristal',  fruit: 'Maca cristal',  short: 'MAC', saplingCost: 120,  level: 3,  growTime: 80,  fruitEvery: 28, maxFruits: 6, price: 17,  crown: 0x4FBF68, fruitColor: 0xFF4D5E, xp: 3 },
+    apple:       { name: 'Macieira cristal',  fruit: 'Maçã cristal',  short: 'MAC', saplingCost: 120,  level: 3,  growTime: 80,  fruitEvery: 28, maxFruits: 6, price: 17,  crown: 0x4FBF68, fruitColor: 0xFF4D5E, xp: 3 },
     orange:      { name: 'Laranjeira solar',  fruit: 'Laranja solar', short: 'LAR', saplingCost: 200,  level: 4,  growTime: 95,  fruitEvery: 30, maxFruits: 6, price: 30,  crown: 0x3FAF5A, fruitColor: 0xFFA020, xp: 4 },
-    peach:       { name: 'Pessegueiro lunar', fruit: 'Pessego lunar', short: 'PES', saplingCost: 320,  level: 5,  growTime: 110, fruitEvery: 34, maxFruits: 7, price: 44,  crown: 0xFFB6D0, fruitColor: 0xFFC49A, xp: 5 },
+    peach:       { name: 'Pessegueiro lunar', fruit: 'Pêssego lunar', short: 'PES', saplingCost: 320,  level: 5,  growTime: 110, fruitEvery: 34, maxFruits: 7, price: 44,  crown: 0xFFB6D0, fruitColor: 0xFFC49A, xp: 5 },
     cherry:      { name: 'Cerejeira estelar', fruit: 'Cereja estelar', short: 'CER', saplingCost: 480, level: 6,  growTime: 125, fruitEvery: 36, maxFruits: 8, price: 62,  crown: 0xFF8FD0, fruitColor: 0xD0173A, xp: 6 },
     coconut:     { name: 'Coqueiro nebuloso', fruit: 'Coco nebuloso', short: 'COC', saplingCost: 720,  level: 8,  growTime: 150, fruitEvery: 46, maxFruits: 5, price: 125, crown: 0x38A88A, fruitColor: 0xE8D8B0, xp: 8 },
-    crystaltree: { name: 'Arvore de cristal', fruit: 'Cristal doce',  short: 'ACR', saplingCost: 1300, level: 10, growTime: 190, fruitEvery: 60, maxFruits: 5, price: 234, crown: 0x59E6FF, fruitColor: 0xFF6BE0, xp: 12 }
+    crystaltree: { name: 'Árvore de cristal', fruit: 'Cristal doce',  short: 'ACR', saplingCost: 1300, level: 10, growTime: 190, fruitEvery: 60, maxFruits: 5, price: 234, crown: 0x59E6FF, fruitColor: 0xFF6BE0, xp: 12 }
   },
   baseTreeLimit: 6,
 

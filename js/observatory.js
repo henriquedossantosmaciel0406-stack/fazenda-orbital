@@ -1,0 +1,188 @@
+import {state,save,hasOrbitalPass,waterCap,maxEnergy} from './state.js';
+import {CONFIG} from './config.js';
+import {api} from './cloud.js';
+import {netInfo,requestRoomAdmin} from './net.js';
+import {prankCatalog,prankNames} from './farm-pranks.js';
+import {triggerEvent,applyWorldCommand} from './events.js';
+import {el,openModal,modalId,refreshModal,closeModal,makeTabs,row,section,showToast} from './ui.js';
+import {openDronePanel} from './drones.js';
+import {openPrestige} from './prestige.js';
+
+const history=[],local=new Set(['orchard','refill','irrigate','cure','sample','ripen','greenhouse','fertilize','meteor','urgent','merchant']);
+const climates=['aurora','rain','rainbow','dew','pollen','solstice','frostfront','lenticular','solar','drought','tempest','vortex'];
+const events=['festival','boom','urgent','merchant','meteor'];
+const time={dawn:'Amanhecer',noon:'Meio-dia',sunset:'Entardecer',night:'Noite'};
+const care={greenhouse:'Tratamento completo',irrigate:'Irrigar tudo',cure:'Curar doenças',refill:'Encher regador e bateria',orchard:'Encher o pomar',ripen:'Amadurecer canteiros',fertilize:'Avançar 25% do ciclo'};
+let busy=false;
+function command(label,fn,style=''){
+  const b=el('button',style,label);b.type='button';b.onclick=fn;return b;
+}
+function log(label,scope,ok=true){
+  history.unshift({label,scope,ok,clock:new Date().toLocaleTimeString('pt-BR')});
+  if(history.length>32)history.pop();
+}
+function crops(){return state.plots.filter(p=>p.available&&p.crop);}
+function ready(p){return p.progress>=CONFIG.crops[p.crop].growTime;}
+function applyCare(id,selection,mutation){
+  const plots=crops(),all=id==='greenhouse';
+  if(id==='refill'||all){state.water=waterCap();state.energy=maxEnergy();}
+  if(id==='orchard'&&!state.trees.length)throw Error('O pomar está vazio.');
+  for(const t of state.trees){
+    if(id==='orchard'){
+      const def=CONFIG.trees[t.type];
+      t.progress=def.growTime;t.fruits=def.maxFruits;t.fruitT=0;
+    }
+    if(id==='irrigate'||all)t.water=8;
+  }
+  if(id==='sample'){
+    const p=plots.find(p=>p.id===selection&&!p.mutation&&!ready(p));
+    if(!p||!CONFIG.mutationOrder.includes(mutation))throw Error('Escolha um broto comum em crescimento.');
+    p.mutation=mutation;p.dirty=true;
+    return CONFIG.crops[p.crop].name+' · '+CONFIG.mutations[mutation].name;
+  }
+  let count=0;
+  for(const p of plots){
+    if(id==='irrigate'||all)p.water=12;
+    if(id==='cure'||all){p.sick=false;p.dirty=true;}
+    if(['ripen','fertilize'].includes(id)&&!ready(p)&&(!selection||selection===p.id)){
+      const goal=CONFIG.crops[p.crop].growTime;
+      p.progress=id==='ripen'?goal:Math.min(goal,p.progress+goal*.25);p.dirty=true;count++;
+    }
+  }
+  if(['ripen','fertilize'].includes(id)&&!count)throw Error('Nenhum cultivo em crescimento na seleção.');
+  return care[id]+(count?' · '+count+' canteiro(s)':'');
+}
+
+function picker(title,choices,selected,onChange){
+  const label=el('label','adm-field',title),input=el('select');
+  for(const [id,name] of choices)input.add(new Option(name,id,false,selected===id));
+  input.onchange=()=>onChange(input.value);label.append(input);return label;
+}
+function card(title,description){
+  const node=el('section','admin-card');node.append(section(title));
+  if(description)node.append(el('p','adm-copy',description));
+  return node;
+}
+export function showObservatory(back){
+  if(!hasOrbitalPass())return;
+  let selection='',mutation='golden',playerId='',category='Cinema orbital',initialTab=0;
+  const active=()=>modalId()==='admin'&&hasOrbitalPass();
+  async function run(id,label){
+    if(busy||!active())return;
+    const own=local.has(id),scope=own?'Fazenda':'Mundo',room=netInfo();
+    const action=Object.hasOwn(CONFIG.events,id)?{event:id}:{command:id};
+    busy=true;
+    const selected=selection,mut=mutation;
+    document.querySelector('#modalBody .adm-result').textContent='Aplicando '+label+'…';
+    try{
+      let message=label;
+      if(!own&&room.mode==='guest'){
+        await requestRoomAdmin(action);
+        message+=' · enviado à sala';
+      }else{
+        const result=await api('admin',action);
+        if(!result.ok)throw Error(result.error||'Comando recusado.');
+        if(!active()||(!own&&netInfo().mode!==room.mode))return;
+        if(!own)applyWorldCommand(result);
+        else if(result.event)triggerEvent(result.event);
+        else message=applyCare(result.command,selected,mut);
+        save(true);
+      }
+      log(message,scope);showToast(message,'good');
+      if(active()&&(!own||action.event))closeModal();
+    }catch(e){log(e.message,scope,false);showToast(e.message,'bad');}
+    finally{busy=false;if(active())refreshModal();}
+  }
+  async function send(player,id,label){
+    if(busy||!active())return;
+    busy=true;const name=player.nick;
+    document.querySelector('#modalBody .adm-result').textContent='Aguardando resposta de '+name+'…';
+    try{
+      const result=await requestRoomAdmin({player:player.id,command:id});
+      if(result?.ok===false)throw Error(result.error||'Não foi possível enviar.');
+      const status=({started:'iniciado',pending:'recebido',released:'libertado',stopped:'encerrado','already-active':'já ativo'})[result?.status]||'enviado';
+      log(label+' · '+status,name);showToast(name+' · '+status,'good');
+    }catch(e){log(e.message,name,false);showToast(e.message,'bad');}
+    finally{busy=false;if(active())refreshModal();}
+  }
+  function build(body){
+    const room=netInfo(),players=room.remotes,sky=state.event;
+    const header=el('div','adm-sky');
+    const hour=String(Math.floor(state.time)).padStart(2,'0')+'h'+String(Math.floor(state.time%1*60)).padStart(2,'0');
+    header.append(el('strong',null,sky?CONFIG.events[sky.id].name+' · '+Math.ceil(sky.left)+' s':'Céu aberto'),
+      el('span',null,'Dia '+state.day+' · '+hour),
+      el('span',null,room.mode==='solo'?'Solo':'Sala '+room.code+' · '+room.players+' online'));
+    body.append(header);
+    const {box,index}=makeTabs(body,['Resumo','Clima e hora','Eventos','Cultivos','Jogadores ('+players.length+')','Histórico']);
+    initialTab=index;
+    const result=el('div','adm-result',busy?'Aguardando resposta…':history.length?history[0].scope+' · '+history[0].label:'Comandos de Rick');
+    result.setAttribute('role','status');body.append(result);
+    const grid=el('div','admin-grid');
+    const plots=crops(),growing=plots.filter(p=>!ready(p));
+    function controls(parent,options){
+      const area=el('div','menu-list');parent.append(area);
+      for(const [id,text] of Object.entries(options)){
+        const c=command(text,()=>run(id,text));c.disabled=busy;area.append(c);
+      }
+    }
+    if(index===0){
+      const health=card('Boletim da fazenda');
+      for(const [label,value] of [['Colheita',plots.length-growing.length+' / '+plots.length],['Doentes',plots.filter(p=>p.sick).length],['Precisam de água',growing.filter(p=>p.water<1).length],['Frutos no pomar',state.trees.reduce((n,t)=>n+t.fruits,0)],['Drones',state.drones.length]]){
+        const line=el('div','adm-metric');line.append(el('span',null,label),el('b',null,value));health.append(line);
+      }
+      const quick=card('Acesso rápido','Tratamento completo rega, cura e repõe água e energia. Só afeta sua fazenda.');
+      controls(quick,{greenhouse:care.greenhouse,clear:'Abrir o céu'});
+      const links=el('div','menu-list');
+      links.append(command('Drones',openDronePanel),command('Técnicas',()=>openPrestige('techniques')));
+      quick.append(links);grid.append(health,quick);box.append(grid);
+    }else if(index===1||index===2){
+      if(index===1){
+        const hours=el('div','adm-hours');
+        for(const [id,title] of Object.entries({...time,clear:'Limpar céu'}))hours.append(command(title,()=>run(id,title)));
+        box.append(hours);
+      }
+      for(const id of index===1?climates:events){
+        const def=CONFIG.events[id];
+        grid.append(row({title:def.name,desc:def.text,tag:(local.has(id)?'Sua fazenda':'Mundo')+(def.duration?' · '+def.duration+' s':''),
+          buttons:[{label:sky?.id===id?'Reiniciar':'Ativar',disabled:busy,onClick:()=>{run(id,def.name);return 'keep';}}]}));
+      }
+      box.append(grid);
+    }else if(index===3){
+      const plotName=p=>p.id.toUpperCase()+' · '+CONFIG.crops[p.crop].name+' · '+Math.floor(100*p.progress/CONFIG.crops[p.crop].growTime)+'%';
+      if(!growing.some(p=>p.id===selection))selection='';
+      const field=card('Canteiro ou lote','Avance o crescimento sem colher. Os frutos e as sementes permanecem no lugar.');
+      field.append(picker('Alvo',[['','Todos em crescimento'],...growing.map(p=>[p.id,plotName(p)])],selection,v=>{selection=v;refreshModal();}));
+      controls(field,{fertilize:care.fertilize,ripen:care.ripen});
+      const variants=card('Laboratório de mutações','Selecione um único canteiro sem mutação. A Brasa de dragão continua exclusiva do sopro.');
+      variants.append(picker('Variedade',CONFIG.mutationOrder.map(k=>[k,CONFIG.mutations[k].name+' · '+CONFIG.mutations[k].mult+'×']),mutation,v=>mutation=v));
+      const eligible=growing.find(p=>p.id===selection&&!p.mutation);
+      const apply=command(eligible?'Aplicar em '+selection.toUpperCase():'Escolha um broto comum',()=>run('sample','Mutação'));
+      apply.disabled=!eligible||busy;variants.append(apply);
+      grid.append(field,variants);box.append(grid,section('Toda a fazenda'));
+      controls(box,{orchard:care.orchard,refill:care.refill,irrigate:care.irrigate,cure:care.cure});
+    }else if(index===4){
+      if(!players.length)box.append(el('p','adm-copy','Entre em uma sala com seus amigos para usar a assistência, as missões e os efeitos.'));
+      else{
+        const player=players.find(p=>p.id===playerId)||players[0];playerId=player.id;
+        const choose=el('div','admin-grid');
+        choose.append(picker('Jogador',players.map(p=>[p.id,p.nick]),playerId,v=>{playerId=v;refreshModal();}),
+          picker('Efeitos',[...new Set(Object.values(prankCatalog).map(d=>d.group))].map(v=>[v,v]),category,v=>{category=v;refreshModal();}));
+        const bar=el('div','adm-hours');
+        for(const [id,label] of Object.entries({irrigate:'Regar',cure:'Curar',prison:'Abduzir',prisonRelease:'Libertar',prankStop:'Parar efeito'}))
+          bar.append(command(label,()=>send(player,id,label)));
+        box.append(choose,bar);
+        for(const [id,def] of Object.entries(prankCatalog)){
+          if(def.group!==category)continue;
+          grid.append(row({title:prankNames[id]||def.name,tag:def.duration+' s',desc:def.desc,buttons:[{label:'Ativar',disabled:busy,onClick:()=>{send(player,id,def.name);return 'keep';}}]}));
+        }
+        box.append(grid);
+      }
+      box.append(command('Atualizar jogadores',refreshModal));
+    }else{
+      if(!history.length)box.append(el('p','adm-copy','Os últimos 32 comandos desta sessão aparecerão aqui.'));
+      for(const h of history)box.append(row({title:h.label,desc:h.scope,tag:h.clock,tagCls:h.ok?'good':'bad'}));
+    }
+    body.append(command('Voltar à pausa',back,'secondary'));
+  }
+  openModal({id:'admin',title:'Observatório ADM',wide:true,initialTab,build,hint:'Clima e horário afetam o mundo. Cultivos afetam sua fazenda.'});
+}

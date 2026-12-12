@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="assets/interface.css"/>
 <link rel="stylesheet" href="assets/welcome.css"/>
 <link rel="stylesheet" href="assets/console.css"/>
+<link rel="stylesheet" href="assets/expansion.css"/>
 </head>
 <body>
 <div id="app">
@@ -64,7 +65,7 @@
 
   <div class="top-right">
     <div id="clock">Dia 1 - 08:00</div>
-    <div id="zone">FAZENDA</div>
+    <div id="zone">FAZENDA</div><div id="routeHint" hidden></div>
     <div class="chips">
       <div class="chip hidden" id="chip-drone"><i data-icon="drone"></i><span id="ind-drone"></span></div>
       <div class="chip hidden" id="chip-weather"><i data-icon="cloud"></i><span id="ind-weather"></span></div>
@@ -177,7 +178,7 @@
     <button id="settingsBtn" type="button"><svg aria-hidden="true" viewBox="0 0 16 16"><path fill="currentColor" d="M1 2h3V1h3v1h8v2H7v1H4V4H1zM1 7h8V6h3v1h3v2h-3v1H9V9H1zM1 12h4v-1h3v1h7v2H8v1H5v-1H1z"/></svg>Configurações</button>
     <details><summary>Controles</summary>
       <div class="controls">
-        <span>WASD mover</span><span>Espaço pular</span><span>Mouse olhar</span><span>E interagir</span><span>1–9 e Tab atalhos</span><span>I mochila</span><span>G drones</span><span>C contratos</span><span>P pausa</span>
+        <span>WASD mover</span><span>Espaço pular</span><span>Mouse olhar</span><span>E interagir</span><span>1–9 e Tab atalhos</span><span>I mochila</span><span>G drones</span><span>C contratos</span><span>M mapa</span><span>P pausa</span>
       </div>
     </details>
     <button id="resetBtn" type="button">Apagar progresso</button>

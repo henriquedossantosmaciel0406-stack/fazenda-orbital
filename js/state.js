@@ -41,6 +41,7 @@ export const state = {
   crystals: 0,
   saplings: emptyTrees(), fruits: emptyTrees(), mutated: {},
   tools:{satchel:0,cell:0,lens:0}, merchantUntil:0,
+  survey:{day:0,marks:[]},
   adoptedPets: [], activePet: null,
   prestige: { rank: 0, stars: 0, total: 0, runStart: 0, upgrades: {} },
   daily: { streak: 0, last: '', best: 0, total: 0 },
@@ -167,7 +168,7 @@ export function setObjective(index) {
 // ---------- Salvamento ----------
 export function save(immediate = false) {
   const data = {
-    version: CONFIG.version, tools:state.tools, merchantUntil:state.merchantUntil, adoptedPets: state.adoptedPets, activePet: state.activePet,
+    version: CONFIG.version, survey:state.survey, tools:state.tools, merchantUntil:state.merchantUntil, adoptedPets: state.adoptedPets, activePet: state.activePet,
     money: state.money, water: state.water, maxWater: state.maxWater, energy: state.energy,
     speedLevel: state.speedLevel, yieldLevel: state.yieldLevel,
     seeds: state.seeds, crops: state.crops, products: state.products, crystals: state.crystals,
@@ -220,6 +221,7 @@ export function load() {
   if (data.objective && data.objective.type === CONFIG.objectives[state.objectiveIndex].type) state.objective.progress = data.objective.progress || 0;
   if (data.objectiveProgress) state.objective.progress = data.objectiveProgress;
   state.savedPlots = data.plots || [];
+  if(!Array.isArray(state.survey?.marks))state.survey={day:0,marks:[]};
   state.settings = { ...defaultSettings(), ...state.settings };
   state.stats = { ...defaultStats(), ...state.stats };
   state.prestige = { rank: 0, stars: 0, total: 0, runStart: 0, ...state.prestige, upgrades: { ...(state.prestige && state.prestige.upgrades) } };

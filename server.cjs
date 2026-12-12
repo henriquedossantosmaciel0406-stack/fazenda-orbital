@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(index);
     return;
   }
-  if (!/^\/(style\.css|assets\/(?:items|scenes|skills)\/[\w-]+\.png|assets\/interface\.css|assets\/fonts\/[\w-]+\.woff2?|js\/[\w./-]+\.js)$/.test(file) || file.includes('..')) {
+  if (!/^\/(style\.css|assets\/(?:items|scenes|skills)\/[\w-]+\.png|assets\/(?:interface|welcome|console|expansion)\.css|assets\/fonts\/[\w-]+\.woff2?|js\/[\w./-]+\.js)$/.test(file) || file.includes('..')) {
     res.writeHead(404).end(); return;
   }
   const stream = fs.createReadStream(path.join(__dirname, file));

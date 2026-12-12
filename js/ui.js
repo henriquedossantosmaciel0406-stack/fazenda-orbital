@@ -414,103 +414,8 @@ export function toggleInventory(initialTab=0) {
 let adminSession=false;
 async function openAdmin(){
   if(!adminSession)return;
-  const {prankNames,prankCatalog}=await import('./farm-pranks.js');
-  const {netInfo,requestRoomAdmin}=await import('./net.js');
-  const groups=[
-    ['Atmosfera',[['clear','Abrir o céu'],...['tempest','rain','drought','solar','aurora','rainbow','dew','pollen','solstice','frostfront','vortex','lenticular'].map(id=>[id,CONFIG.events[id].name])]],
-    ['Horário da colônia',[['dawn','Amanhecer'],['noon','Meio-dia'],['sunset','Pôr do sol'],['night','Noite']]],
-    ['Eventos da fazenda',['festival','boom','urgent','merchant','meteor'].map(id=>[id,CONFIG.events[id].name])],
-    ['Minha fazenda',[['orchard','Amadurecer pomar'],['refill','Repor água e energia'],['irrigate','Irrigar cultivos e pomar'],['cure','Curar plantas doentes'],['sample','Induzir mutação em uma planta']]]
-  ];
-  let pending=false;
-  openModal({id:'admin',wide:true,title:'Observatório · ADM',hint:'Só Rick pode mudar o clima e a hora da sala. Pomar e recursos afetam sua própria fazenda.',build(body){
-    const sky=state.event;
-    const status=el('div','admin-status');
-    status.append(el('strong','',sky ? CONFIG.events[sky.id]?.name : 'Céu aberto'),
-      el('span','',sky ? Math.ceil(sky.left)+' s restantes' : 'Sem evento climático'),
-      el('span','','Dia '+state.day+' · '+String(Math.floor(state.time)).padStart(2,'0')+'h'));
-    body.append(status);
-    const grid=el('div','admin-grid');body.append(grid);
-    for(const [name,commands] of groups){
-      const card=el('section','admin-card');grid.append(card);
-      card.append(section(name));
-      const list=el('div','menu-list');card.append(list);
-      for(const [id,label] of commands){
-        const isEvent=Object.hasOwn(CONFIG.events,id);
-        list.append(menuButton(label,async()=>{
-          if(pending)return;
-          pending=true;
-          try{
-
-            const local=['orchard','refill','irrigate','cure','sample','meteor','urgent','merchant'].includes(id);
-            const action=isEvent?{event:id}:{command:id};
-            if(!local && netInfo().mode==='guest'){
-              await requestRoomAdmin(action);
-              if(modalId()==='admin')closeModal();
-              showToast('Comando enviado à sala.','good');return;
-            }
-            const result=await api('admin',action);
-            if(!result.ok){showToast(result.error,'bad');return;}
-            if(modalId()!=='admin'||(!local && netInfo().mode==='guest'))return;
-            const {triggerEvent,applyWorldCommand}=await import('./events.js');
-            if(!local)applyWorldCommand(result);
-            else if(result.event)triggerEvent(result.event);
-            else if(result.command==='irrigate'){
-              for(const plot of state.plots)if(plot.crop)plot.water=12;
-              for(const tree of state.trees)tree.water=8;
-            }else if(result.command==='cure'){
-              for(const plot of state.plots)if(plot.sick){plot.sick=false;plot.dirty=true;}
-            }else if(result.command==='sample'){
-              const plot=state.plots.find(p=>p.crop && !p.mutation && p.progress<CONFIG.crops[p.crop].growTime);
-              if(!plot){showToast('Plante uma semente comum e aguarde o broto.','info');return;}
-              const options=CONFIG.mutationOrder.filter(k=>CONFIG.mutations[k].level<=state.level);
-              if(!options.length)return;
-              plot.mutation=options[Math.floor(Math.random()*options.length)];plot.dirty=true;
-              showToast(CONFIG.crops[plot.crop].name+' · '+CONFIG.mutations[plot.mutation].name,'good');
-            }else if(result.command==='refill'){
-              state.water=waterCap();state.energy=maxEnergy();
-            }else if(result.command==='orchard'){
-              if(!state.trees.length){showToast('Plante uma muda primeiro.','info');return;}
-              for(const tree of state.trees){
-                const def=CONFIG.trees[tree.type];
-                tree.progress=def.growTime;tree.fruits=def.maxFruits;tree.fruitT=0;
-              }
-            }
-            closeModal();save();
-            if(!result.event)showToast(label+' · concluído','good');
-          }catch{showToast('Falha ao enviar o comando. Tente de novo.','bad');}finally{pending=false;}
-        }));
-      }
-    }
-    body.append(section('Brincadeiras multiplayer'));
-    const players=netInfo().remotes;
-    if(!players.length)body.append(el('p','hint','Entre em uma sala com outro jogador.'));
-    for(const player of players){
-      const openPlayer=()=>{
-        const run=async(command,label)=>{
-          try{
-            const result=await requestRoomAdmin({player:player.id,command});
-            showToast(result?.status==='started'?label+' · iniciado em '+player.nick:result?.status==='pending'?'Missão recebida.':result?.status==='released'?'Jogador libertado.':result?.status==='stopped'?'Brincadeira encerrada.':result?.status==='already-active'?'O jogador já está na prisão.':label+' · enviado para '+player.nick,'good');
-          }catch(error){showToast(error.message,'bad');}
-          return 'keep';
-        };
-        openModal({id:'admin-pranks',title:'Brincadeiras · '+player.nick,hint:'Efeitos temporários, sem perda de progresso.',build(panel){
-          panel.append(row({title:'Controle da fazenda',buttons:[{label:'Regar',onClick:()=>run('irrigate','Regar fazenda')},{label:'Curar',onClick:()=>run('cure','Curar cultivos')},{label:'Encerrar efeito',onClick:()=>run('prankStop','Encerrar efeito')}]}));
-          panel.append(section('Prisão orbital'),row({title:'Abdução',desc:'Cutscene e três desafios, com saída de emergência.',buttons:[{label:'Abduzir',onClick:()=>run('prison',prankNames.prison)},{label:'Libertar',onClick:()=>run('prisonRelease',prankNames.prisonRelease)}]}));
-          for(const category of ['Cinema orbital','Fazenda maluca','Espetáculos']){
-            panel.append(section(category));
-            for(const [command,def] of Object.entries(prankCatalog).filter(([,v])=>v.group===category)){
-              panel.append(row({title:def.name,desc:def.desc+' · '+def.duration+' s'+(def.cinema?' · câmera cinematográfica':''),buttons:[{label:'Ativar',onClick:()=>run(command,def.name)}]}));
-            }
-          }
-          panel.append(menuButton('Voltar ao ADM',openAdmin,'secondary'));
-        }});
-        return 'keep';
-      };
-      body.append(row({title:player.nick,desc:'14 efeitos animados, prisão orbital e controles de assistência.',buttons:[{label:'Abrir brincadeiras',onClick:openPlayer}]}));
-    }
-    body.append(menuButton('Voltar',openPauseMenu,'secondary'));
-  }});
+  const {showObservatory}=await import('./observatory.js');
+  if(adminSession&&state.mode==='play')showObservatory(openPauseMenu);
 }
 function menuButton(label, fn, cls = '') {
   const b = el('button', 'big ' + cls, label);
@@ -531,6 +436,7 @@ export function openPauseMenu() {
         menuButton('Continuar', () => closeModal()),
         ...(adminSession?[menuButton('Observatório ADM',openAdmin)]:[]),
         menuButton('Mochila',()=>{closeModal(false);toggleInventory();},'secondary'),
+        menuButton('Mapa',()=>bus.emit('atlas'),'secondary'),
         menuButton('Meus pets',()=>{closeModal(false);toggleInventory(3);},'secondary'),
         menuButton('Salvar', async () => { save(true); if(!hosted||visiting||await settle()){showToast('Progresso salvo', 'good');play('buy');}else showToast('Cópia local salva. Sincronização com a nuvem pendente.', 'info'); }),
         menuButton('Multijogador', () => onMultiplayerCb(), 'secondary'),
@@ -542,7 +448,7 @@ export function openPauseMenu() {
         menuButton('Conquistas', openAchievements, 'secondary'),
         menuButton('Sair', () => { save(); closeModal(false); onQuitCb(); }, 'secondary')
       );
-      const icons=['satchel','pet-'+(state.activePet||'cat'),'cell','station','solarPanel','sundial','starfruit','flower','crystal','sculpture','flag'];
+      const icons=['satchel','flag','pet-'+(state.activePet||'cat'),'cell','station','solarPanel','sundial','starfruit','flower','crystal','sculpture','flag'];
       for(const [i,button] of Array.from(box.children).slice(-icons.length).entries())button.prepend(thumbnail(icons[i]));
       body.append(box);
     }
@@ -778,6 +684,11 @@ export function bindUI(cb) {
   $('resume').addEventListener('click', () => { showResume(false); lockFn(); });
 
   addEventListener('keydown', e => {
+    if(e.code==='KeyM'&&!e.repeat&&state.mode==='play'){
+      if(!modal)bus.emit('atlas');
+      else if(modal.id==='atlas')closeModal();
+      return;
+    }
     if(e.code==='KeyK'&&!e.repeat&&state.mode==='play'&&!modal){openPrestige(adminSession?'techniques':'skills');return;}
     if (e.code === 'Escape' && modal) {
       // Esc volta ao menu de pausa quando estiver em submenu, ou fecha a janela

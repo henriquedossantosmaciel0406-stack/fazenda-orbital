@@ -1,3 +1,4 @@
+import {gardenSprites} from './garden-sprites.js';
 // Rasteriza uma vez por ícone, na mesma grade para mochila, loja e HUD.
 const cache=new Map();
 export function setSprite(img,path){
@@ -27,7 +28,8 @@ export function setSprite(img,path){
         }
         ctx.putImageData(image,0,0);resolve(canvas.toDataURL());
       };
-      source.src=path;
+      const id=path.split('/').pop().split('.')[0];
+      source.src=Object.hasOwn(gardenSprites,id)?'data:image/png;base64,'+gardenSprites[id]:path;
     });
     cache.set(path,job);
   }

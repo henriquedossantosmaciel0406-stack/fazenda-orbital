@@ -6,7 +6,7 @@ import { toonGradient } from './toon.js';
 
 // Cada espécie do bosque usa um lote instanciado com variações de escala e rotação.
 export function woodland(scene,world,spots,random) {
-  const shades=[0x367C62,0x7DA85B,0x509C88,0xB88B58,0xA684B9];
+  const shades=[0x23826b,0x71b34a,0x379e93,0xe4813f,0x956cbc];
   const breeze=applyWind(new THREE.MeshToonMaterial({vertexColors:true,gradientMap:toonGradient}),0.017,1.4);
   const dummy=new THREE.Object3D();
   for(let kind=0;kind<5;kind++) {
@@ -18,6 +18,18 @@ export function woodland(scene,world,spots,random) {
       const trunk=kind===2?0xE7D8AD:0x926744, leaf=shades[kind];
       add(geo('cyl',0.14,0.32,1,8),trunk,0,1.25,0,1,2.5,1);
       const tuft=geo('ico',1,1), cone=geo('cone',1,1,9);
+      // Raízes e brotações nas bordas da copa.
+      for(let j=0;j<4;j++){
+        const a=j*1.571;
+        add(geo('cyl',.09,.17,1,5),trunk,.23*Math.sin(a),.27,.23*Math.cos(a),1,.81,1).rotation.set(-.7,a,0,'YXZ');
+      }
+      const shine=[0x69c887,0xa9d965,0x9ad7a4,0xffcb62,0xf1a6e1][kind];
+      for(let j=0;j<9;j++){
+        const a=2.4*j,u=j/9,d=(kind===1?1.81:kind===3?1.44:1.08)*(1-.63*u);
+        const y=kind===1?2.76+u*.68:2.07+u*2.45;
+        const t=add(geo('ico',1,0),j%3?shine:leaf,d*Math.sin(a),y,d*Math.cos(a),.46,.36,.57);
+        t.rotation.set(.34,a,0,'YXZ');
+      }
       if(kind===0) {
         for(let j=0;j<4;j++){const r=1.52-j*0.31;add(cone,leaf,0,2.1+j*0.82,0,r,2.1-j*0.19,r).rotation.y=j*0.31;}
       } else if(kind===1){

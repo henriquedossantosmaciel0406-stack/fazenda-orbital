@@ -1,3 +1,4 @@
+import {buildDistricts,posts,reserve} from './districts.js';
 import {planetAt} from './planets.js';
 import {planetGarden,merchantWagon} from './colony-models.js';
 import {meadowPaint,seaPaint,planetPaint} from './landscape-paint.js';
@@ -480,7 +481,7 @@ export function createWorld(scene,rank=0) {
   world.water = water;
 
   // --- Estrada ---
-  const road = M(geo('box', 14, 0.08, 236), mat(0x9A8F7A, { roughness: 0.95, flatShading: false }));
+  const road = M(geo('box', 14, 0.08, 236), mat(0x818ba6, { roughness: 0.95, flatShading: false }));
   road.position.set(0, 0.04, 0); road.receiveShadow = true; scene.add(road);
   const dashGeo = geo('box', 0.4, 0.02, 3);
   const dashes = new THREE.InstancedMesh(dashGeo, glow(0xFFE9A0), 40);
@@ -496,7 +497,7 @@ export function createWorld(scene,rank=0) {
   // --- Solo da fazenda e area de plantio ---
   const soil = M(geo('box', 40, 0.2, 44), mat(destination.soil, { roughness: 1, flatShading: false }));
   soil.position.set(-32, 0.1, -24.5); soil.receiveShadow = true; scene.add(soil);
-  const plaza = M(geo('box', 48, 0.16, 42), mat(0xABC085, { roughness: 0.9, flatShading: false }));
+  const plaza = M(geo('box', 48, 0.16, 42), mat(0x94c977, { roughness: 0.9, flatShading: false }));
   plaza.position.set(30, 0.08, 25); plaza.receiveShadow = true; scene.add(plaza);
 
   // Slots de canteiros: 12 da fazenda (mesmas posicoes do jogo original)
@@ -513,6 +514,7 @@ export function createWorld(scene,rank=0) {
   for (let i = 0; i < 8; i++) world.plotSlots.push({ id: 'i' + i, x: CONFIG.island.x - 8.1 + (i % 4) * 5.4, z: CONFIG.island.z + 4 + Math.floor(i / 4) * 5.4, kind: 'island' });
 
   const clockTower=buildTown(scene,world);
+  const districts=buildDistricts(scene,world);
   const wm=new THREE.Matrix4();
 
   // --- Bomba de agua (reabastece o regador de graca) ---
@@ -521,7 +523,7 @@ export function createWorld(scene,rank=0) {
   add(pump, M(geo('cyl', 0.6, 0.6, 1.6, 10), mat(0x4C6E8C)), 0, 1.2, 0);
   add(pump, M(geo('sph', 0.62, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), emis(0x4FC3F7, 0.6)), 0, 2.0, 0);
   add(pump, M(geo('cyl', 0.12, 0.12, 0.8, 6), mat(0xC9D8E4)), 0.6, 1.0, 0).rotation.z = Math.PI / 2;
-  const pl = makeLabel('AGUA', '#4FC3F7', 2.2, 0.7); pl.position.set(0, 3.0, 0); pump.add(pl);
+  const pl = makeLabel('ÁGUA', '#4FC3F7', 2.2, 0.7); pl.position.set(0, 3.0, 0); pump.add(pl);
   pump.position.set(-36, 0, 5); scene.add(pump);
   world.pumpLabel = pl;
   const wheel=add(pump,M(geo('tor',0.34,0.065,6,14),mat(0xC17851)),0,1.25,0.64);
@@ -550,10 +552,10 @@ export function createWorld(scene,rank=0) {
   const rnd = seeded(12345);
   const treeSpots = [];
   const farm = CONFIG.farmArea;
-  const keepOut = (x, z) =>
+  const keepOut = (x, z) => reserve(x,z) || (x<-6&&x>-37&&Math.abs(z-25)<3) ||
     (x > farm.x0 - 4 && x < farm.x1 + 4 && z > farm.z0 - 4 && z < farm.z1 + 6) || (Math.abs(x) < 10) ||
     (x > 6 && x < 64 && z > 4 && z < 50) || (x > -56 && x < -24 && z > -118 && z < -100);
-  [[-108, -48], [-50, 26], [-62, 38], [58, -42], [62, 12], [54, 48], [-22, 48], [22, -52]].forEach(p => treeSpots.push(p));
+  [[-108, -48], [-50, 26], [-62, 38], [59, -22], [62, 12], [54, 48], [-22, 48], [22, -52]].forEach(p => treeSpots.push(p));
   let guard = 0;
   while (treeSpots.length < 64 && guard++ < 800) {
     const x = (rnd() - 0.5) * 224, z = (rnd() - 0.5) * 224;
@@ -624,7 +626,10 @@ export function createWorld(scene,rank=0) {
       return Math.abs(x - (isl.x - 0.5)) < 13 && Math.abs(z - (isl.z + 9)) < 8 ? 0.26 : 0.12;
     }
     if (Math.abs(x + 32) < 20 && Math.abs(z + 24.5) < 22) return 0.2;
-    if (Math.abs(x - 30) < 24 && Math.abs(z - 25) < 21) return 0.16;
+    if (Math.abs(x - 30) < 24 && Math.abs(z - 25) < 21) return Math.abs(z-25)<2.65||Math.abs(x-30)<2.65?.295:.16;
+    if(Math.abs(x+66)<1.7&&z>74&&z<82)return .402;
+    if(Math.hypot(x+66,z-69)<10)return .145;
+    if(Math.abs(x+40)<3&&z<-117&&z>-160)return .06;
     if (Math.abs(x) < 7 && Math.abs(z) < 118) return 0.08;
     return 0;
   };
@@ -641,7 +646,9 @@ export function createWorld(scene,rank=0) {
   world.zoneAt = (x, z) => {
     if (world.onIsland(x, z)) return 'ILHA CRISTALINA';
     if (z < -117) return 'PONTE ESTELAR';
-    if (x > 8 && z > 2) return 'CIDADE';
+    for(const p of posts)if(Math.hypot(x-p.x,z-p.z)<19)return p.name.toUpperCase();
+    if (x > 8 && z > 2&&x<60&&z<49) return 'CIDADE';
+    if(x>8||z>18)return 'CAMPOS DE MIRA';
     if (x < -8) return rank?destination.name:'FAZENDA';
     return 'ESTRADA';
   };
@@ -663,7 +670,7 @@ export function createWorld(scene,rank=0) {
 
   let elapsed = 0;
   world.update = (dt,time=8,weather=null,viewer=null) => {
-    clockTower(time);
+    clockTower(time);districts(elapsed);
     elapsed += dt;
     for (let i = 0; i < PULSES.length; i++) { const p = PULSES[i]; p.m.emissiveIntensity = p.base + Math.sin(elapsed * p.speed) * p.amp * 0.5; }
     clouds.update(dt,time,weather,viewer);

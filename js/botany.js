@@ -36,7 +36,7 @@ export function varySpecimen(mesh,x,z) {
 }
 function tools(parent,kind='blade') {
   function part(shape, color, x,y,z, sx=1,sy=1,sz=1) {
-    const m = new THREE.Mesh(shape, mat(color)); m.position.set(x,y,z); m.scale.set(sx,sy,sz); parent.add(m); return m;
+    const m = new THREE.Mesh(shape, mat(color)); m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.userData.botanical=true; parent.add(m); return m;
   }
   function leaf(x,y,z, angle,length,width,lift,color) {
     const m = part(blades[kind],color,x,y,z,width,length,length);
@@ -72,218 +72,226 @@ function lettuceLeaf(){
 const lettuceBlade=lettuceLeaf();
 
 export function fillCrop(P,key,g,ready,sick,mutation) {
-  const group = new THREE.Group(); P.add(group);
-  const leafKind=['flower','lotus'].includes(key)?'petal':['lettuce','strawberry','grape','pumpkin','melon','tomato'].includes(key)?'lobed':'blade';
-  const {leaf,rod,oval,gem,part}=tools(group,leafKind);
+  const group=new THREE.Group();P.add(group);
+  const {sin,cos}=Math;
+  const {part,leaf,rod,oval,gem}=tools(group,['pumpkin','tomato','melon','grape','lettuce','radish','strawberry'].includes(key)?'lobed':'blade');
+  const petals=tools(group,'petal');
   const base=CONFIG.crops[key].color;
-  const col=sick ? 0xB99550 : mutation ? blend(base,mutation.color,0.65) : base;
-  const greens={sundial:0x668b57,spiralpod:0x488d82,moonfan:0x686699,miralume:0x406e77,heliobell:0x6c804c,nixpearl:0x565782,radish:0x51894F,okra:0x37865F,pineapple:0x3E877D,lettuce:0x58A540,carrot:0x3B9363,corn:0x39987D,strawberry:0x467755,tomato:0x45744F,pepper:0x277C64,grape:0x508F84,flower:0x5A8B70,prism:0x2E8F86,sunflower:0x4F8C3A,voidberry:0x4A4F9A,lotus:0x2C938A,pumpkin:0x5B874D,melon:0x389775,mushroom:0x6E737F};
-  const fern=sick?0x817346:greens[key],mint=sick?0xADA053:blend(fern,0xEBF997,.48);
-  const scale=0.32+0.68*g, ripe=g>0.55;
-  group.scale.setScalar(scale);
-  const ring=(x,y,z,n,r,w,pitch,color,phase=0)=> {
-    for(let i=0;i<n;i++) leaf(x,y,z,i*TAU/n+phase,r,w,pitch,i%2 ? color : blend(color,0xfff1b2,0.14));
+  const fern=sick?0x957546:({lotus:0x208c82,saffron:0x3e9870,moonfan:0x38669e,prism:0x237983,voidberry:0x54448a,
+    strawberry:0x368453,tomato:0x458745,pepper:0x208567,pitaya:0x349455,mushroom:0x7072a1,lettuce:0x56b43b,bluebell:0x398e92}[key]||0x438f58);
+  const mint=blend(fern,sick?0xe9ae65:0xd1f957,.42);
+  const col=sick?0xbe8754:mutation?blend(base,mutation.color,.68):base;
+  const tip=blend(col,0xfff2c4,.43),gold=0xffc433;
+  const ripe=g>.55,fruit=ready?col:blend(col,fern,ripe?.46:.85);
+  const at=(a,r,y)=>[r*sin(a),y,r*cos(a)];
+  const ring=(pos,n,r,w,u,c,phase=0,petal=false)=>{
+    for(let j=0;j<n;j++)(petal?petals.leaf:leaf)(...pos,j*TAU/n+phase,r*(1+.07*sin(j*7)),w,u+.055*cos(j*4),j%2?c:blend(c,0xffef9b,.16));
   };
-  function blossom(x,y,z,r,color) {
-    ring(x,y,z,5,r,r*0.33,0.2,color); oval(x,y+0.025,z,r*0.22,r*0.18,r*0.22,0xFFD077);
+  function floret(pos,r,c){
+    ring(pos,6,r,r*.42,.24,c,.32,true);
+    oval(pos[0],pos[1]+r*.18,pos[2],r*.35,r*.23,r*.35,gold);
   }
-  if(key==='sundial'){
-    ring(0,.12,0,8,.72,.15,.42,fern);
-    rod([0,0,0],[0,1.12,0],.065,fern);
-    const disc=new THREE.Group();group.add(disc);disc.position.y=1.15;disc.rotation.z=-.42;
-    const face=tools(disc,'petal');
-    face.oval(0,0,0,.43,.1,.43,0xbf7039);
-    for(let i=0;i<(ripe?12:6);i++){
-      const a=i*TAU/(ripe?12:6);face.leaf(0,.04,0,a,.62,.13,ripe?.12:.94,col);
-      if(ripe)face.gem(.33*Math.sin(a),.11,.33*Math.cos(a),.028,.046,.028,0xffed9a);
+  function stem(h,r=.055,leaves=5){
+    const mid=[-.075,h*.52,.04],top=[.064,h,0];
+    rod([0,0,0],mid,r,fern,.84);rod(mid,top,r*.84,fern,.6);
+    for(let j=0;j<leaves;j++){
+      const u=.09+.79*j/leaves;
+      leaf(-.074*sin(u*Math.PI)+.06*u,u*h,0,spiral*j,.71-.23*u,.151,.27+.4*u,j%2?mint:fern);
     }
-    if(ripe)face.rod([0,.05,0],[.17,.48,.04],.067,0xffdf81,.09);
-  }else if(key==='spiralpod'){
-    rod([0,0,0],[0,1.85,0],.047,fern);
-    let last=[0,.09,0];
-    for(let i=0;i<=Math.floor(6+g*13);i++){
-      const a=i*.7,rad=.3+.1*Math.sin(i*.18),tip=[rad*Math.cos(a),.12+i*.093,rad*Math.sin(a)];
-      rod(last,tip,.032,mint);
-      if(i%3===2){
-        leaf(...tip,1.57-a,.49,.12,.36,fern);
-        if(ripe){const pod=oval(tip[0],tip[1]-.19,tip[2],.105,.255,.12,col);pod.rotation.z=.32*Math.sin(a);}
+    return top;
+  }
+  group.scale.setScalar(.27+.73*g);
+  if(g<.19){
+    rod([0,0,0],[0,.44,0],.055,fern);
+    ring([0,.42,0],2,.59,.225,.18,fern);
+    leaf(0,.43,0,1.1,.45,.12,1.13,mint);
+    return;
+  }
+  if(key==='lettuce'){
+    for(let j=0;j<4;j++){
+      const r=.98-j*.15;
+      for(let i=0;i<9-j;i++){
+        const a=i*TAU/(9-j)+j*.76;
+        const l=part(lettuceBlade,blend(fern,ready?col:mint,.17+j*.22),...at(a,.12,.02+j*.083),r*.716,r*.92,r*1.34);
+        l.rotation.set(-.013-j*.19,a,.05*sin(i),'YXZ');
       }
-      last=tip;
+    }
+    oval(0,.48,0,.28,.23,.28,mint);
+  }else if(key==='carrot'||key==='radish'){
+    const carrot=key==='carrot';
+    for(let j=0;j<3;j++){
+      const [x,,z]=at(j*TAU/3,.39,0),w=carrot?.185:.286,h=carrot?.32:.24;
+      oval(x,.114,z,w,h,w,fruit);
+      for(let k=0;k<3;k++)oval(x-.04,.16+.057*k,z+w*(.99-.06*k),.077-.014*k,.012,.009,tip);
+      if(carrot){
+        for(let i=0;i<4;i++){
+          const a=i*1.57+j,b=[x+sin(a)*.34,.97+.18*(i%2),z+cos(a)*.34];
+          rod([x,.34,z],b,.024,fern);
+          for(let t=1;t<=3;t++)for(const s of [-1,1])
+            leaf(x+.085*t*sin(a),.38+(b[1]-.38)*t/4,z+.085*t*cos(a),a+s,.31-.035*t,.057,.6,t%2?mint:fern);
+        }
+      }else ring([x,.3,z],6,.7,.16,.8,fern,j);
+    }
+  }else if(key==='corn'||key==='okra'){
+    const corn=key==='corn';
+    stem(2.06,.081,9);
+    for(let j=0;j<3;j++){
+      const a=j*spiral,ear=new THREE.Group();group.add(ear);ear.position.set(...at(a,.084,.58+j*.32));
+      ear.rotation.set(.42,a,0,'YXZ');
+      const b=tools(ear);
+      if(corn){
+        b.oval(0,.34,0,.148,.407,.148,fruit);
+        for(let y=0;y<7;y++)for(let k=0;k<7;k++)
+          b.gem(...at(k*TAU/7,.142-.01*Math.abs(3-y),.142+y*.083),.072,.064,.065,(k+y)%3?fruit:tip);
+      }else b.part(geo('cone',.135,.84,6),fruit,0,.397,0);
+      for(let k=0;k<3;k++)b.leaf(0,0,0,k*2.09,.59,.105,1.06,k?fern:mint);
+    }
+    for(let i=0;i<7;i++)leaf(.064,2,0,i*.9,.41,.04,1.07,gold);
+  }else if(['strawberry','tomato','pepper','cocoa','voidberry','pitaya'].includes(key)){
+    const low=key==='strawberry',cactus=key==='pitaya',tall=key==='cocoa';
+    const h=low?.49:tall?1.85:1.43;
+    if(cactus){
+      for(let j=0;j<3;j++){
+        const a=j*2.09,pad=oval(...at(a,.204,.562),.24,.631,.192,fern);
+        pad.rotation.set(.46,a,0,'YXZ');
+        for(let i=0;i<4;i++)gem(...at(a,.31+i*.068,.36+i*.193),.033,.056,.033,mint);
+      }
+    }else{
+      stem(h,.061,low?3:7);ring([.064,h-.14,0],6,.58,.174,.44,mint);
+      if(low)ring([0,.14,0],8,.87,.22,.27,fern);
+    }
+    for(let i=0;i<(cactus?3:5);i++){
+      const a=cactus?i*TAU/3:i*spiral,y=cactus?1.13:low?.48:h*(.46+i*.119);
+      const [x,,z]=at(a,cactus?.447:low?.58:.445,0);
+      if(!cactus)rod([0,y*.77,0],[x,y,z],.038,fern);
+      if(!ripe){floret([x,y,z],.176,0xffe7c6);continue;}
+      const cy=y+(cactus?.201:low?-.148:-.22);
+      if(key==='pepper'){
+        const p=[x,cy+.08,z],q=[x+.067,cy-.18,z];
+        rod([x,y,z],p,.113,fruit,1.22);rod(p,q,.138,fruit,.66);rod(q,[x+.16,cy-.28,z],.09,fruit,.03);
+      }else if(tall){
+        for(let k=0;k<7;k++)oval(x+.1*sin(k*.898),cy-.04,z+.1*cos(k*.898),.094,.348,.094,k%2?fruit:blend(fruit,gold,.23));
+      }else if(cactus){
+        oval(x,cy,z,.236,.31,.236,fruit);
+        for(let k=0;k<12;k++){
+          const t=k*spiral;
+          leaf(x+.185*sin(t),cy-.19+.035*k,z+.185*cos(t),t,.193,.066,1.14,mint);
+        }
+        ring([x,cy+.226,z],6,.24,.068,.88,fern);
+      }else{
+        const w=low?.185:.226;
+        oval(x,cy,z,w,low?.2:.223,w,fruit);
+        if(low)for(let k=0;k<14;k++){
+          const v=(k-7)/9,r=w*Math.sqrt(1-v*v);
+          gem(x+r*sin(k*spiral),cy+.2*v,z+r*cos(k*spiral),.013,.025,.013,0xffdc73);
+        }
+        if(key==='voidberry')part(geo('tor',.285,.019,5,14),tip,x,cy,z).rotation.x=1.06;
+        oval(x-.078,cy+.082,z+w*.86,.037,.047,.017,tip);
+      }
+      if(!cactus)ring([x,y-.018,z],5,.176,.046,.23,fern,a);
+    }
+  }else if(key==='grape'||key==='spiralpod'||key==='prism'){
+    const grape=key==='grape';
+    for(const s of [-1,1])rod([s*.49,0,0],[s*.686,1.77,0],.048,0xaf6842);
+    for(const h of [.77,1.55])rod([-.84,h,0],[.84,h,0],.05,0xcc8e4f);
+    let prev=[0,0,0];
+    for(let j=1;j<=21;j++){
+      const a=j*.56,p=[.64*sin(a),.091*j,.13*cos(a)];
+      rod(prev,p,.043,fern);prev=p;
+      if(j%2)leaf(...p,j*spiral,.542,.205,.32,j%3?fern:mint);
+    }
+    for(let j=0;j<3;j++){
+      const x=(j-1)*.56,y=1.55-(j%2)*.55;
+      rod([x,y,0],[x,y-.12,.258],.029,fern);
+      if(!ripe){floret([x,y-.13,.26],.17,tip);continue;}
+      if(grape)for(let k=0;k<16;k++){
+        const r=.177*(1-k/17),a=k*spiral;
+        oval(x+sin(a)*r,y-.152-k*.035,.26+cos(a)*r,.105,.114,.105,k%3?fruit:tip);
+      }else for(let k=0;k<6;k++){
+        const b=k*.51;
+        (key==='prism'?gem:oval)(x+.15*sin(b),y-.16-.105*k,.27+.046*cos(b),.113,.13,.107,k%2?fruit:tip);
+      }
+    }
+  }else if(key==='melon'||key==='pumpkin'||key==='pineapple'){
+    const pine=key==='pineapple',melon=key==='melon';
+    ring([0,.11,0],12,1.14,pine?.195:.286,pine?.44:.07,fern);
+    if(pine){
+      oval(0,.69,0,.417,.627,.417,fruit);
+      for(let j=0;j<7;j++)for(let i=0;i<10;i++){
+        const a=(i+j*.5)*TAU/10,u=(j-3)/4;
+        gem(...at(a,.405*Math.sqrt(1-u*u),.69+u*.597),.11,.128,.101,j%2?fruit:blend(fruit,gold,.45));
+      }
+      for(let j=0;j<3;j++)ring([0,1.18+j*.053,0],7,.606,.105,.56+j*.38,j%2?mint:fern,j);
+    }else{
+      if(melon){
+        oval(0,.52,0,.753,.523,.635,fruit);
+        for(let j=0;j<11;j++)part(geo('sph',1,3,8,j*TAU/11,.191,.095,2.94),fern,0,.52,0,.764,.53,.646);
+      }else for(let j=0;j<11;j++)oval(...at(j*TAU/11,.355,.49),.366,.493,.366,j%2?fruit:blend(fruit,0xf2872d,.36));
+      rod([0,.84,0],[.161,1.22,.078],.105,fern);
+      ring([.14,1.15,.078],3,.41,.133,.22,mint);
+      for(let j=0;j<3;j++)floret(at(j*2.09,.796,.227),.178,gold);
+    }
+  }else if(key==='mushroom'){
+    for(let j=0;j<4;j++){
+      const [x,,z]=at(j*2.09,j?.588:0,0),r=j?.32:.637,y=j?.46:.92;
+      rod([x,0,z],[x,y,z],r*.39,0xffe6bf,.57);
+      part(geo('sph',1,14,7,0,TAU,0,Math.PI/2),col,x,y,z,r,r*.86,r);
+      oval(x,y,z,r*.99,.087,r*.99,0xffd6b2);
+      for(let i=0;i<9;i++){
+        const a=i*spiral,b=i%2?.48:.8;
+        oval(x+r*b*sin(a),y+r*.857*Math.sqrt(1-b*b),z+r*b*cos(a),r*.143,r*.068,r*.143,tip);
+      }
     }
   }else if(key==='moonfan'){
-    for(let j=0;j<3;j++){
-      const fan=new THREE.Group();fan.position.set((j-1)*.32,.1,(j%2)*.19);fan.rotation.y=j*1.95;
-      group.add(fan);const f=tools(fan,'petal');
-      for(let i=-3;i<=3;i++){
-        const angle=i*(.11+.09*g),h=.8+.55*g-.06*Math.abs(i),x=h*Math.sin(angle),y=h*Math.cos(angle);
-        const blade=f.oval(x*.51,y*.51,0,.15+.05*g,h*.57,.07,blend(fern,col,.36+.12*(3-Math.abs(i))));
-        blade.rotation.z=-angle;
-        f.rod([0,.07,.055],[x,y,.055],.018,mint);
-        if(ripe)f.gem(x,y,.045,.064,.09,.05,col);
+    for(let i=0;i<5;i++){
+      const a=i*spiral,b=new THREE.Group();group.add(b);b.rotation.y=a;b.position.set(...at(a,.178,0));
+      const f=tools(b,'petal'),h=i===0?1.2:.68;
+      f.rod([0,0,0],[0,h,.32],.034,fern);
+      for(let j=-5;j<=5;j++){
+        const t=j*.207;
+        f.leaf(0,h,.32,0,.671,.111,1.36,j%2?col:tip).rotation.set(-1.36,0,t,"ZXY");
+        f.gem(-.585*sin(t),h+.585*cos(t),.46,.04,.054,.042,0xffe9ae);
       }
     }
-  }else if (key==='lettuce') {
-    const leaves=5+Math.floor(g*13);
-    for(let i=0;i<leaves;i++){
-      const layer=i/(leaves-1),angle=i*spiral;
-      const span=1.48-layer*.96,offset=.27*(1-layer);
-      const tint=blend(col,sick?0xc4ad69:0xdaf396,.12+layer*.67);
-      const m=part(lettuceBlade,tint,Math.sin(angle)*offset,.06+layer*.35,Math.cos(angle)*offset,span,span,span);
-      m.rotation.set(.55-layer*1.15,angle,0,'YXZ');
-    }
-  } else if (key==='radish') {
-    for(let j=0;j<3;j++){
-      const a=j*TAU/3,x=.46*Math.sin(a),z=.46*Math.cos(a);
-      const size=.13+.18*g;
-      oval(x,.14,z,size,size*.88,size,col);
-      rod([x,.14,z],[x+.06,-.12,z],size*.62,0xF2D9C5,.08);
-      for(let k=0;k<4;k++)leaf(x,.14+size*.8,z,a+k*spiral,.47,.12,.45+.18*k,k%2?mint:fern);
-    }
-  } else if (key==='okra') {
-    rod([0,0,0],[0,1.75,0],.067,fern);
+  }else if(['bluebell','miralume','heliobell','nixpearl'].includes(key)){
+    ring([0,.14,0],9,.83,.143,.54,fern);
     for(let j=0;j<5;j++){
-      const a=j*spiral,y=.46+j*.24,x=.31*Math.sin(a),z=.31*Math.cos(a);
-      rod([0,y-.2,0],[x,y,z],.035,fern);
-      leaf(x,y,z,a,.55,.16,.19,mint);
-      if(ripe) {
-        rod([x,y,z],[x*1.46,y+.48,z*1.46],.115,col,.16);
-        gem(x,y+.045,z,.13,.08,.13,fern);
-      }else if(g>.25)blossom(x,y+.02,z,.18,0xFFF0AE);
-    }
-  } else if (key==='pineapple') {
-    ring(0,.13,0,11,1,.13,.42,fern);
-    ring(0,.21,0,8,.77,.12,.73,mint,.31);
-    if(g>.35){
-      rod([0,.13,0],[0,.7,0],.09,fern);
-      const rind=ripe?col:fern;
-      oval(0,.88,0,.35,.51,.35,rind);
-      for(let j=0;j<4;j++)for(let k=0;k<8;k++){
-        const a=(k+.5*(j%2))*TAU/8,y=.59+j*.19;
-        const r=.35*Math.sqrt(1-((y-.88)/.51)**2);
-        const eye=gem(r*Math.sin(a),y,r*Math.cos(a),.083,.10,.04,blend(rind,0xA7612A,.43));
-        eye.rotation.y=a;
-      }
-      ring(0,1.32,0,8,.43,.072,.91,fern);
-      ring(0,1.38,0,5,.38,.06,1.16,mint,.3);
-    }
-  } else if (key==='carrot') {
-    for(let j=0;j<3;j++) {
-      const x=(j-1)*0.58,z=j%2*0.34-0.18;
-      const root=part(geo('cone',1,1,9),col,x,0.12,z,0.22,0.56,0.22); root.rotation.x=Math.PI;
-      oval(x,0.39,z,0.22,0.1,0.22,col);
-      for(let i=0;i<5;i++) {
-        const a=i*spiral+j, dx=Math.sin(a),dz=Math.cos(a);
-        rod([x,0.42,z],[x+dx*0.34,1.02,z+dz*0.34],0.024,fern);
-        for(let k=1;k<=3;k++) for(const side of [-1,1]) leaf(x+dx*k*0.08,0.45+k*0.14,z+dz*k*0.08,a+side*0.95,0.24,0.045,0.65,mint);
+      const a=spiral*j,h=1.06+.165*j,[x,,z]=at(a,.481,0);
+      rod([0,0,0],[x*.48,h-.25,z*.48],.036,fern);rod([x*.48,h-.25,z*.48],[x,h,z],.027,mint);
+      if(key==='nixpearl'){
+        ring([x,h,z],7,.43,.113,.59,col,a,true);oval(x,h+.149,z,.183,.187,.183,0xffefff);
+      }else{
+        const lamp=key==='miralume';
+        if(lamp)oval(x,h-.28,z,.2,.296,.2,fruit);
+        else part(geo('cyl',.09,.212,.32,10),col,x,h-.2,z);
+        ring([x,h-.27,z],6,.236,.091,-.81,lamp?fern:tip,a,true);
+        gem(x,h-.47,z,.069,.134,.069,gold);
+        ring([x,h,z],4,.167,.048,-.5,fern);
       }
     }
-  } else if (key==='corn') {
-    rod([0,0,0],[0,2.3,0],0.09,fern);
-    for(let i=0;i<8;i++) leaf(0,0.18+i*0.22,0,i*spiral,0.95-i*0.05,0.13,0.5,mint);
-    for(const side of [-1,1]) {
-      const x=side*0.2,y=1.22+side*0.26;
-      if(ripe) for(let k=0;k<24;k++) { const a=k*TAU/6;gem(x+Math.cos(a)*0.106,y+Math.floor(k/6)*0.105,Math.sin(a)*0.106,0.086,0.11,0.086,col); }
-      leaf(x,y-0.16,0,side*1.6,0.62,0.17,1.18,fern);
-    }
-    for(let i=0;i<5;i++) rod([0,2.2,0],[0.24*Math.sin(i*spiral),2.54,0.24*Math.cos(i*spiral)],0.026,0xF6C670);
-  } else if (key==='strawberry' || key==='tomato' || key==='pepper') {
-    const berry=key==='strawberry', chili=key==='pepper';
-    const h=berry?0.5:chili?1.45:1.9;
-    if(!berry) rod([0,0,0],[0,h,0],0.06,fern);
-    if(key==='tomato') for(const x of [-0.62,0.62]) rod([x,0,0],[x*0.32,2,0],0.043,0xBB8857);
-    for(let i=0;i<(berry?6:8);i++) {
-      const a=i*spiral, y=berry?0.35:h*(0.38+0.075*i),x=Math.sin(a)*(berry?0.72:0.52),z=Math.cos(a)*(berry?0.72:0.52);
-      rod([0,berry?0.05:y-0.27,0],[x,y,z],0.033,fern);
-      for(const side of [-1,1]) leaf(x*0.8,y,z*0.8,a+side*0.75,berry?0.45:0.53,chili?0.09:0.19,0.24,i%2?mint:fern);
-      if (!ripe) { if(g>0.23) blossom(x,y+0.04,z,0.14,berry?0xFFF6D9:0xFFC94D); continue; }
-      const fruit=g>0.79?col:blend(col,mint,0.68);
-      if(berry) {
-        oval(x,y-0.05,z,0.15,0.12,0.15,fruit);
-        part(geo('cone',1,1,8),fruit,x,y-0.17,z,0.15,0.24,0.15).rotation.x=Math.PI;
-        for(let k=0;k<6;k++) oval(x+Math.sin(k)*0.137,y-0.065,z+Math.cos(k)*0.137,0.018,0.028,0.018,0xFFE69B);
-      } else if(chili) {
-        oval(x,y-0.14,z,0.105,0.19,0.105,fruit);
-        rod([x,y-0.22,z],[x+Math.sin(a)*0.12,y-0.47,z+Math.cos(a)*0.12],0.09,fruit,0.06);
-      } else { oval(x,y-0.17,z,0.205,0.17,0.20,fruit); ring(x,y-0.015,z,5,0.145,0.032,-0.22,fern); }
-    }
-  } else if (key==='mushroom') {
-    for(let j=0;j<4;j++) {
-      const a=j*spiral,x=j?Math.sin(a)*0.62:0,z=j?Math.cos(a)*0.62:0,k=j?0.54+(j%2)*0.14:1;
-      rod([x,0,z],[x+0.07,0.85*k,z],0.15*k,0xEDDECB);
-      const y=0.84*k;
-      part(geo('sph',1,14,7,0,TAU,0,Math.PI/2),col,x+0.07,y,z,0.61*k,0.52*k,0.61*k);
-      part(geo('tor',.59*k,.033*k,5,16),blend(col,0xFFE5C9,.55),x+.07,y+.02*k,z).rotation.x=Math.PI/2;
-      oval(x+0.07,y,z,0.63*k,0.066*k,0.63*k,0xFFD4BB);
-      for(let i=0;i<7;i++) { const b=i*spiral,r=(0.22+0.065*(i%3))*k; oval(x+0.07+Math.sin(b)*r,y+Math.sqrt(1-(r/(0.64*k))**2)*0.385*k,z+Math.cos(b)*r,0.075*k,0.03*k,0.075*k,0xFFF2DA); }
-    }
-  } else if (key==='grape') {
-    for(const x of [-1,1]) rod([x,0,0],[x,1.75,0],0.075,0x916C55);
-    rod([-1.09,1.64,0],[1.09,1.64,0],0.07,0xBB965F,1);
-    for(let i=0;i<7;i++) leaf(-0.91+i*0.29,1.65,0,i*spiral,0.48,0.23,0.16,fern);
-    for(let i=0;i<4;i++) {
-      const x=-0.76+i*0.49,z=(i%2?1:-1)*0.16;
-      rod([x,1.65,0],[x,1.38,z],0.035,mint);
-      if(ripe) for(let j=0;j<10;j++){ const r=(1-j/10)*0.15; oval(x+Math.cos(j*spiral)*r,1.35-j*0.047,z+Math.sin(j*spiral)*r,0.127,0.143,0.127,col); }
-    }
-  } else if (key==='flower' || key==='lotus') {
-    const lotus=key==='lotus',h=lotus?0.87:1.55;
-    rod([0,0,0],[0,h,0],0.055,fern);
-    if(lotus) for(let i=0;i<4;i++) {
-      const a=i*spiral, pad=part(geo('cyl',1,1,1,14,1,false,0,5.82),fern,Math.sin(a)*0.60,0.11+i*0.01,Math.cos(a)*0.60,0.54,0.065,0.44); pad.rotation.y=a;
-    } else for(let i=0;i<4;i++) leaf(0,0.16+i*0.24,0,i*spiral,0.67,0.15,0.34,mint);
-    for(let j=0;j<3;j++) ring(0,h+j*0.04,0,lotus?8-j:11-j,0.72-j*0.16,lotus?0.21:0.125,1.2-g*(lotus?0.95:1.25)+j*0.25,blend(col,0xFFF1DE,j*0.29),j*0.37);
-    gem(0,h+0.18,0,0.17,0.21,0.17,0xFFDB77);
-  } else if(key==='miralume'||key==='heliobell'||key==='nixpearl'){
-    ring(0,.12,0,7,.74,.18,.54,fern);
-    const stalks=key==='nixpearl'?1:3;
-    for(let i=0;i<stalks;i++){
-      const a=i*TAU/3,x=stalks===1?0:.48*Math.cos(a),z=stalks===1?0:.48*Math.sin(a),h=.95+i*.22;
-      rod([0,.1,0],[x,h,z],.06,mint);
-      if(!ripe){gem(x,h,z,.12,.21,.12,fern);continue;}
-      if(key==='miralume'){oval(x,h,z,.21,.33,.21,col);ring(x,h+.22,z,5,.26,.075,-.6,fern);}
-      if(key==='heliobell'){part(geo('cyl',.13,.32,.39,8),col,x,h,z);gem(x,h-.24,z,.09,.15,.09,0xffda80);}
-      if(key==='nixpearl'){ring(x,h,z,8,.64,.19,.55,col);oval(x,h+.15,z,.28,.3,.28,0xf5dcff);}
-    }
-  } else if (key==='prism') {
-    rod([0,0,0],[0,1.5,0],0.07,fern);
-    for(let i=0;i<6;i++) leaf(0,0.2+i*0.2,0,i*spiral,0.62,0.14,0.4,i%2?mint:fern);
-    for(let j=0;j<5;j++){
-      const a=j*TAU/5,x=Math.sin(a)*0.5,z=Math.cos(a)*0.5,h=0.3+0.22*(j%3);
-      rod([0,0.35+j*0.1,0],[x,0.5+h*0.6,z],0.03,fern);
-      if(ripe){ const c=gem(x,0.62+h,z,0.15,0.4+h*0.5,0.15,j%2?col:blend(col,0xFFFFFF,0.35)); c.rotation.set(0.25*Math.cos(a),a,-0.25*Math.sin(a)); }
-      else if(g>0.3) blossom(x,0.55+h,z,0.12,0xC8FFF2);
-    }
-    if(ripe) gem(0,1.62,0,0.2,0.62,0.2,blend(col,0xFFFFFF,0.5));
-  } else if (key==='sunflower') {
-    rod([0,0,0],[0,2.1,0],0.09,fern);
-    for(let i=0;i<5;i++) leaf(0,0.3+i*0.28,0,i*spiral,0.8,0.28,0.35,i%2?mint:fern);
-    const hy=2.15;
-    if(ripe){
-      ring(0,hy,0,14,0.72,0.2,0.22,col); ring(0,hy+0.02,0,12,0.5,0.17,0.3,blend(col,0xFFE08A,0.4),0.2);
-      oval(0,hy+0.03,0,0.36,0.14,0.36,0x5A3A22);
-      for(let k=0;k<8;k++){const a=k*spiral,r=0.05+k*0.035;oval(Math.sin(a)*r,hy+0.17,Math.cos(a)*r,0.035,0.02,0.035,0x3B2514);}
-    } else { oval(0,hy-0.05,0,0.22,0.16,0.22,fern); if(g>0.5) ring(0,hy,0,8,0.28,0.1,1.0,col); }
-  } else if (key==='voidberry') {
-    ring(0,0.1,0,9,0.9,0.16,0.5,fern); ring(0,0.2,0,7,0.62,0.14,0.8,mint,0.3);
-    for(let j=0;j<6;j++){
-      const a=j*spiral,r=0.28+0.14*(j%3),x=Math.sin(a)*r,z=Math.cos(a)*r,y=0.5+0.18*j;
-      rod([0,0.18,0],[x,y,z],0.04,fern);
-      if(ripe){ oval(x,y+0.08,z,0.2,0.2,0.2,col); gem(x+0.02,y+0.2,z,0.07,0.09,0.07,0xE7DDFF); ring(x,y+0.02,z,4,0.15,0.05,-0.3,fern); }
-      else if(g>0.35) oval(x,y+0.04,z,0.1,0.1,0.1,blend(col,mint,0.6));
-    }
-  } else if (key==='pumpkin' || key==='melon') {
-    const melon=key==='melon';
-    for(let i=0;i<6;i++) {
-      const a=i*spiral,x=Math.sin(a)*0.72,z=Math.cos(a)*0.72;
-      rod([0,0.09,0],[x,0.11,z],0.036,fern); leaf(x,0.11,z,a,0.53,0.25,0.19,mint);
-    }
-    if(!ripe) blossom(0,0.24,0,0.31,0xFFCE65);
-    else if(melon) {
-      oval(0,0.52,0,0.78,0.53,0.59,col);
-      for(let i=0;i<9;i++) part(geo('sph',1,3,9,i*TAU/9,0.17,0.08,2.98),fern,0,0.52,0,0.787,0.535,0.597);
-    } else {
-      for(let i=0;i<10;i++) { const a=i*TAU/10; oval(Math.sin(a)*0.32,0.49,Math.cos(a)*0.32,0.37,0.48,0.37,i%2?col:blend(col,0xFF994B,0.35)); }
-      rod([0,0.85,0],[0.12,1.19,0.06],0.11,fern);
+  }else{
+    const solar=key==='sunflower',clock=key==='sundial',lotus=key==='lotus',saffron=key==='saffron';
+    const h=solar?1.96:clock?1.39:lotus?.32:saffron?.58:1.14;
+    if(lotus)for(let j=0;j<5;j++)oval(...at(j*1.256,.515,.106),.481,.063,.435,j%2?mint:fern);
+    else stem(h,.066,6);
+    for(let j=0;j<(saffron?4:1);j++){
+      const disk=new THREE.Group();group.add(disk);
+      disk.position.set(...at(j*2.09,j?.449:0,j?h*.77:h));
+      if(j)rod([0,0,0],disk.position.toArray(),.036,fern);
+      disk.rotation.x=solar?1.22:clock?.58:.19;
+      disk.rotation.z=j?.35*sin(j*2):0;
+      const b=tools(disk,'petal'),n=solar?17:clock?12:saffron?6:10,r=saffron?.487:.858;
+      for(let k=0;k<2;k++)for(let i=0;i<n;i++){
+        const a=(i+.5*k)*TAU/n;
+        b.leaf(0,k*.052,0,a,r*(1-.21*k),r*(saffron?.317:solar?.133:.212),ripe?.16+k*(solar?.1:.414):1.05,k?tip:col);
+      }
+      const radius=solar||clock?.375:.167;
+      b.oval(0,.135,0,radius,.157,radius,solar?0x7e4327:gold);
+      for(let k=0;k<(solar?38:n);k++){
+        const a=solar?k*spiral:k*TAU/n,u=solar?.31*Math.sqrt(k/38):radius*.73;
+        b.gem(...at(a,u,.282-.071*(u/radius)**2),.041,saffron?.23:.049,.041,saffron?0xf83224:solar?0xf5a33b:0xffed9d);
+      }
+      if(clock)b.rod([0,.25,0],[.044,.55,.257],.052,0xfff1bc,.13);
     }
   }
   if(mutation && g>.22){
@@ -331,7 +339,9 @@ function fruitSkin(type) {
     const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
     const angle=Math.atan2(z,x);
     let width=1,height=y;
-    if(type==='apple'){
+    if(type==='lemon'){height=y+.114*y**9; width=.94+.055*Math.cos(6*angle);}
+    else if(type==='pomegranate'){width=1-.115*y+.038*Math.cos(6*angle);}
+    else if(type==='apple'){
       width=1+.14*y+.045*Math.cos(5*angle)*(1-y*y);
       height=y-.22*Math.max(0,y)**10+.08*Math.max(0,-y)**9;
     }else if(type==='lanterntree'){width=.84+.14*Math.cos(6*angle)-.15*y;}else if(type==='ringfig'){width=1-.32*y;}else if(type==='pear'){
@@ -351,6 +361,7 @@ function fruitSkin(type) {
 }
 
 const fruitSize={
+  lemon:[.218,.283,.207],pomegranate:[.261,.27,.261],
   lanterntree:[.23,.36,.23],ringfig:[.21,.27,.21],pear:[.22,.36,.22],starfruit:[.30,.37,.30],apple:[.27,.28,.26],orange:[.245,.235,.245],peach:[.28,.29,.25],
   cherry:[.164,.15,.16],coconut:[.225,.32,.205],crystaltree:[.195,.34,.195]
 };
@@ -377,7 +388,10 @@ function addRipeFruit(group,type,anchor,angle,slot) {
     part(geo('cyl',.055,.088,.07,6),0x76C2CA,0,h*.84,0);
   }else{
     part(fruitSkin(type),type==='coconut'?0x99673F:color,0,0,0,w,h,d);
-    if(type==='coconut'){
+    if(type==='pomegranate'){
+      for(let i=0;i<6;i++)leaf(0,-.235,0,i*TAU/6,.15,.048,-.92,0x9f233c);
+      oval(-.058,.09,.231,.03,.052,.02,0xffb38c);
+    }else if(type==='coconut'){
       for(const [px,py] of [[-.065,.045],[.064,.045],[0,-.05]])
         oval(px,py,.194,.029,.034,.018,0x513827);
     }else if(type==='ringfig'){
@@ -400,93 +414,97 @@ function addRipeFruit(group,type,anchor,angle,slot) {
   }
 }
 
-const crowns = {
-  lanterntree:[6,1.28,2.28,.65,.54],ringfig:[7,1.48,1.93,.67,.36],pear:[5,.75,2.45,.57,.83],starfruit:[7,1.35,1.70,.52,.38],apple: [5,1.05,1.75,0.70,0.73], orange:[7,0.82,2.05,0.60,0.93],
-  peach:[4,1.27,1.48,0.80,0.49], cherry:[8,1.46,2.06,0.62,0.38],
-  coconut:[9,1.2,3.1,0,0], crystaltree:[6,0.95,1.85,0.41,1.04]
+// Altura, extensão, volume e altura da copa, inclinação e curva do ramo.
+const crowns={
+  apple:[2.22,1.04,.804,.71,.16,.13],orange:[2.36,.94,.72,.85,-.12,.52],
+  peach:[2.07,1.31,.825,.49,-.43,.11],cherry:[2.52,1.47,.81,.48,.26,-.16],
+  coconut:[3.49,1.42,.58,.42,.77,0],crystaltree:[2.15,1.05,.47,1.2,-.18,.67],
+  pear:[2.42,.76,.652,.97,.15,.63],starfruit:[2.13,1.38,.593,.51,.23,.2],
+  lanterntree:[2.65,1.27,.809,.586,-.33,.11],ringfig:[2.32,1.36,.641,.47,.13,.21],
+  lemon:[1.99,1.02,.799,.716,.38,.12],pomegranate:[2.32,1.196,.714,.661,-.21,.13]
 };
-export function fillTree(P,type,g,fruits) {
-  const def=CONFIG.trees[type], group=new THREE.Group(); P.add(group);
-  group.scale.setScalar(0.22+0.78*g);
-  const {part,oval,rod,leaf,gem}=tools(group);
-  const [n,r,h,w,depth]=crowns[type], palm=type==='coconut', ice=type==='crystaltree';
-  const bark=ice?0xA5D3DE:palm?0xBA8860:type==='cherry'?0x754860:0x855637;
-  const lean=palm?0.56:type==='peach'?-0.33:0.12, top=[lean,h,0];
-  rod([0,0,0],[lean*0.26,h*0.54,0],0.23,bark);
-  rod([lean*0.26,h*0.54,0],top,0.17,bark);
-  for(let i=0;i<4;i++) rod([Math.cos(i*1.6)*0.43,0.025,Math.sin(i*1.6)*0.43],[0.02,0.4,0],0.10,bark,0.13);
-  const anchors=[];
-  for(let i=0;i<n;i++) {
-    const a=i*TAU/n+0.25,dx=Math.sin(a),dz=Math.cos(a);
-    const radius=type==='orange'?r*(1.22-i*0.10):r;
-    const x=lean+dx*radius,z=dz*radius,y=type==='orange'?h-0.58+i*0.26:h+(i%2)*0.28;
-    const tint=blend(def.crown,i%2?0xFFE6A1:0x265F68,i%2?0.32:0.22);
-    if(palm) {
-      leaf(...top,a,1.78,0.18,0.19,tint);
-      for(let j=1;j<=5;j++) for(const side of [-1,1])
-        leaf(lean+dx*j*0.27,h+0.18*Math.sin(j*0.6),dz*j*0.27,a+side*0.91,0.69-j*0.055,0.105,-0.22-j*0.05,tint);
-      anchors.push([lean+dx*0.47,h-0.21,dz*0.47]);
-    } else {
-      rod([lean*0.4,h*0.56,0],[x,y,z],0.115,bark,0.36);
-      if(type==='lanterntree'){
-        oval(x,y+.23,z,w,.4,w,tint);
+export function fillTree(P,type,g,fruits){
+  const def=CONFIG.trees[type],group=new THREE.Group();P.add(group);
+  const {sin,cos}=Math;
+  group.scale.setScalar(.19+.81*g);
+  const {part,leaf,rod,gem}=tools(group);
+  const [h,r,w,depth,lean,rise]=crowns[type],n=def.maxFruits;
+  const palm=type==='coconut',ice=type==='crystaltree',willow=type==='lanterntree';
+  const bark=ice?0x889bce:palm?0xba8050:({cherry:0x5e3656,peach:0x774159,ringfig:0x614466,pear:0x865b42}[type]||0x865034);
+  const sun=blend(def.crown,0xffeb93,.34),shade=blend(def.crown,0x153c56,.39);
+  const top=[lean,h,0],mid=[-.17*lean,h*.49,.09];
+  for(let j=0;j<6;j++){
+    const a=spiral*j;
+    rod([.54*sin(a),.026,.54*cos(a)],[0,.44,0],.096,bark,.56);
+  }
+  rod([0,0,0],mid,.268,bark,.686);rod(mid,top,.192,bark,.59);
+  if(palm){
+    for(let j=0;j<8;j++){
+      const t=j/8,start=t<.5?[0,0,0]:mid,end=t<.5?mid:top;
+      const p=start.map((v,k)=>v+(end[k]-v)*(t*2%1));
+      part(geo('cyl',.236,.255,.062,9),0x93563c,...p,1-.41*t,1,1-.41*t);
+    }
+    for(let j=0;j<9;j++){
+      const a=j*spiral,dx=sin(a),dz=cos(a),pitch=.2+.32*(j%2);
+      const end=[lean+dx*1.71,h+pitch-.31,dz*1.71];
+      rod(top,end,.053,shade,.12);
+      for(let k=0;k<5;k++)for(const s of [-1,1]){
+        const u=k/5;
+        leaf(lean+dx*u*1.71,h+u*(pitch-.31),dz*u*1.71,a+s*.86,.759-.27*u,.128,.22-.59*u,j%2?sun:def.crown);
+      }
+    }
+  }else{
+    if(ice)gem(lean,h+.82,0,.55,1.34,.55,def.crown);
+    else{
+      part(geo('ico',1,1),shade,lean,h+.32,0,w*1.57,depth,w*1.49);
+      part(geo('ico',1,1),def.crown,lean,h+.82,0,w*1.25,depth*.87,w*1.24);
+    }
+  }
+  // Alternar os lados ao amadurecer impede que um fruto troque de lugar após a colheita.
+  for(let i=0;i<n;i++){
+    const sector=i%2?Math.ceil(n/2)+(i-1)/2:i/2;
+    const a=sector*TAU/n+.24,dx=sin(a),dz=cos(a),u=sector/(n-1);
+    const radius=palm?.392:r*(1+.081*cos(3*a)-u*rise*.55);
+    const x=lean+radius*dx,z=radius*dz,y=h+.163*sin(a*2+.7)+(u-.5)*rise*1.51;
+    const color=blend(def.crown,i%2?sun:shade,.54);
+    if(!palm){
+      const elbow=[mid[0]+dx*r*.46,h*.68+.19*sin(a),dz*r*.46];
+      rod(mid,elbow,.14,bark,.63);rod(elbow,[x,y,z],.098,bark,.47);
+      if(ice){
         for(let k=-1;k<=1;k++){
-          const bx=x+.24*k*dz,bz=z-.24*k*dx;
-          rod([bx,y+.28,bz],[bx+dx*.2,y-.64,bz+dz*.2],.026,tint);
-          for(let j=0;j<3;j++)leaf(bx+dx*j*.07,y+.17-j*.25,bz+dz*j*.07,a+k*.6,.51,.11,-.64,tint);
+          const crystal=gem(x+k*.285*dz,y+.36,z-k*.285*dx,.342,k?.659:depth,.35,k?sun:color);
+          crystal.rotation.set(dz*.24,0,k*.44-.26*dx);
         }
-      }else if(type==='ringfig'){
-        for(let j=0;j<4;j++)leaf(x,y+.13,z,a+j*1.35,.93,.31,.28,tint);
-      }else if(type==='starfruit'){
-        for(let j=0;j<4;j++){
-          const t=(j+1)/4;
-          for(const side of [-1,1])leaf(lean+dx*radius*t,h*.56+(y-h*.56)*t,dz*radius*t,a+side*.92,.66,.16,-.12,tint);
+      }else{
+        const tuft=part(geo('ico',1,1),color,x,y+.23,z,w,depth,w*.935);
+        tuft.rotation.set(.11*cos(a),a,.15*sin(a));
+        for(let k=0;k<3;k++){
+          const b=a+k*2.09;
+          part(geo('ico',1,0),k===1?sun:def.crown,x+sin(b)*w*.39,y+.32+depth*.45,z+cos(b)*w*.39,w*.65,depth*.635,w*.61);
+          leaf(x+dx*w*.56,y+.26,z+dz*w*.56,a+(k-1)*.88,.662,.161,.49-.17*k,sun);
         }
-      }else if(ice) { const crystal=gem(x,y+0.25,z,w,depth,w,tint); crystal.rotation.z=-dx*0.35; crystal.rotation.x=dz*0.35; }
-      else {
-        const canopy=part(geo('ico',1,1),tint,x,y+0.32,z,w,depth,w*0.87); canopy.rotation.y=a;
-        for(let j=0;j<3;j++) leaf(x,y+0.32+depth*0.64,z,a+j*2.1,w*1.23,0.21,0.28,blend(tint,0xffe390,0.21));
-      }
-      if(type==='cherry') {
-        for(let j=0;j<2;j++) {
-          const bx=x+dx*(w*0.61+j*0.16),bz=z+dz*(w*0.55+j*0.15);
-          rod([x,y+0.31,z],[bx,y-0.38,bz],0.026,0x9C6877);
-          for(let k=0;k<3;k++) oval(bx+0.045*(k%2),y-0.26+k*0.16,bz,0.11,0.075,0.09,k%2?0xF08CAF:0xFFE4D5);
+        if(willow||type==='cherry'){
+          for(let s of [-1,1]){
+            const xx=x+.34*dz*s,zz=z-.34*dx*s;
+            rod([xx,y+.23,zz],[xx+.26*dx,y-.74,zz+.26*dz],.034,shade,.22);
+            for(let k=0;k<4;k++){
+              leaf(xx+.06*k*dx,y+.176-k*.22,zz+.06*k*dz,a+s*.59,.538,.12,willow?-.84:-.52,k%2?sun:color);
+              if(!willow)gem(xx+.06*k*dx,y+.11-k*.23,zz+.06*k*dz,.108,.114,.114,k%2?0xffdcdc:0xfa6aab);
+            }
+          }
         }
-      }
-      anchors.push([x+dx*w*0.68,y+0.19-depth*0.55,z+dz*w*0.68]);
-    }
-  }
-  if(!palm && type!=='starfruit') {
-    if(ice) gem(lean,h+0.72,0,0.51,1.21,0.51,def.crown);
-    else part(geo('ico',1,1),def.crown,lean,h+0.61,0,w*1.45,depth*1.21,w*1.4);
-  }
-  if(type==='peach'||type==='orange'||type==='apple'){
-    const bloom=type==='peach'?0xFCC7C1:type==='orange'?0xFFF0CB:0xFFE4D4;
-    for(let i=0;i<anchors.length;i++){
-      const [x,y,z]=anchors[i];
-      leaf(x,y+.10,z,i*spiral,.41,.13,.28,blend(def.crown,0xE1F5A3,.32));
-      if(g>.4 && !fruits){
-        for(let j=0;j<5;j++){
-          const a=j*TAU/5;
-          oval(x+Math.sin(a)*.08,y+.02,z+Math.cos(a)*.08,.073,.042,.07,bloom);
-        }
-        oval(x,y+.05,z,.045,.034,.045,0xEEBE61);
+        if(type==='ringfig'||type==='starfruit')for(let k=0;k<6;k++)
+          leaf(x,y+.49,z,a+k*TAU/6,.968,.22,.37,k%2?sun:color);
       }
     }
-  }
-  if(g<1) return;
-  // As posições dependem do ramo, nunca da quantidade de frutos restantes.
-  for(let i=0;i<Math.min(fruits,def.maxFruits);i++){
-    // Cada fruto tem seu próprio lugar, mesmo quando há mais frutos do que galhos.
-    const count=def.maxFruits;
-    const sector=(i%2===0?i/2:Math.ceil(count/2)+(i-1)/2);
-    const angle=sector*TAU/count+.25;
-    const slot=Math.round(sector*n/count)%n;
-    const [ax,ay,az]=anchors[slot];
-    const radius=palm?.62:Math.hypot(ax-lean,az)+.12;
-    const anchor=[lean+Math.sin(angle)*radius,ay+.09-.14*(sector%2),Math.cos(angle)*radius];
-    rod([ax,ay+.20,az],anchor,palm?.057:.035,ice?0x8abbc7:bark);
-    addRipeFruit(group,type,anchor,angle,i);
+    const anchor=[x+dx*w*.736,y+(palm?-.29:.043-depth*.39),z+dz*w*.736];
+    rod(palm?top:[x,y,z],anchor,.05,bark,.55);
+    leaf(...anchor,a+.85,.383,.117,.254,sun);
+    if(g>=1&&i<fruits)addRipeFruit(group,type,anchor,a,i);
+    else if(g>.4&&!palm&&!ice){
+      const [bx,by,bz]=anchor;
+      for(let j=0;j<5;j++)part(geo('ico',1,0),type==='pomegranate'?0xff7051:0xffead0,bx+sin(j*1.257)*.092,by,bz+.089*cos(j*1.257),.089,.065,.084);
+      gem(bx,by+.046,bz,.061,.054,.061,0xffb622);
+    }
   }
 }

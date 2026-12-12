@@ -1,3 +1,4 @@
+import {initAtlas,nearPost,registerPost,updateRoute} from './atlas.js';
 import {api as accountRequest} from './cloud.js';
 import {workField,castTechnique,techniques} from './field-abilities.js';
 import { cooperativeRows } from './prestige.js';
@@ -84,8 +85,24 @@ export function plotGeometry(kind) {
     plotGeom[kind] = cachedMerged('plot:' + kind, tmp => {
       const border = new THREE.Mesh(geo('box', 3.8, 0.55, 3.8), mat(BORDER_COL[kind]));
       const soil = new THREE.Mesh(geo('box', 3.4, 0.4, 3.4), mat(SOIL_COL[kind]));
-      border.position.y = 0.12; soil.position.y = 0.2;
+      border.position.y = 0.064; soil.position.y = 0.208;
       tmp.add(border, soil);
+      const trim=(shape,color,x,y,z)=>{
+        const m=new THREE.Mesh(shape,mat(color));m.position.set(x,y,z);tmp.add(m);return m;
+      };
+      for(const s of [-1,1]){
+        for(const k of [-1,1]){
+          trim(geo('cyl',.177,.193,.445,8),0x62403e,1.75*s,.296,1.75*k);
+          trim(geo('cyl',.171,.178,.095,8),kind==='farm'?0xf6c379:0x87e6ec,1.75*s,.524,1.75*k);
+        }
+        for(let axis=0;axis<2;axis++){
+          trim(geo('box',3.47,.122,.194),BORDER_COL[kind],axis?s*1.788:0,.389,axis?0:s*1.788).rotation.y=axis*Math.PI/2;
+        }
+      }
+      for(let i=0;i<15;i++){
+        const a=i*2.4,r=1.48*Math.sqrt((i+1)/16);
+        trim(geo('ico',.067,0),i%2?0xb67c55:0x825033,Math.sin(a)*r,.409,Math.cos(a)*r).scale.set(1.47,.71,1);
+      }
       for (let i=0;i<5;i++) {
         const ridge=new THREE.Mesh(geo('cyl',0.065,0.065,2.96,6),mat(kind==='island'?0x77659C:0x956143));
         ridge.rotation.x=Math.PI/2;ridge.position.set((i-2)*0.61,0.39,0);tmp.add(ridge);
@@ -104,9 +121,9 @@ function createPlot(slot) {
   const kind = slot.kind;
   const soil = new THREE.Mesh(plotGeometry(kind), vcMat);
   soil.receiveShadow = true;
-  addOutline(soil, 0.05);
+  addOutline(soil, 0.022);
   const plant = new THREE.Group();
-  plant.position.y = 0.4;
+  plant.position.y = 0.425;
   group.add(soil, plant);
   group.position.set(slot.x, 0, slot.z);
   group.visible = false;
@@ -143,7 +160,6 @@ export function cropGeometry(key, g, mutKey, sick = false) {
   return cachedMerged('crop:' + sk, tmp => fillCrop(tmp, key, ready ? 1 : Math.floor(g*5)/5+0.06, ready, sick, mutKey ? CONFIG.mutations[mutKey] : null));
 }
 export function treeGeometry(type, g, fruits) {
-  const d = CONFIG.trees[type];
   const key = type + ':' + Math.min(5, Math.floor(g * 5)) + ':' + (g >= 1 ? fruits : 0);
   return cachedMerged('tree:' + key, tmp => fillTree(tmp, type, g >= 1 ? 1 : Math.floor(g * 5) / 5 + 0.1, fruits));
 }
@@ -159,7 +175,7 @@ function buildCrop(plot) {
   if (geom) {
     if (!geom.boundingBox) geom.computeBoundingBox();
     plot.top = geom.boundingBox.max.y;
-    const m = new THREE.Mesh(geom, vcMat); varySpecimen(m,plot.x,plot.z); P.add(m); addOutline(m);
+    const m = new THREE.Mesh(geom, vcMat); m.castShadow=m.receiveShadow=true; varySpecimen(m,plot.x,plot.z); plot.top*=m.scale.y; P.add(m); addOutline(m,.013);
   }
   P.scale.setScalar(plot.mutation === 'giant' ? 1.3 : 1);
   if (mut) { // brilho orbitando a planta mutante
@@ -290,14 +306,14 @@ function buildTree(inst) {
   const d = CONFIG.trees[inst.data.type], data = inst.data;
   const g = Math.min(1, data.progress / d.growTime);
   inst.group.clear();
-  const geom = cachedMerged('tree:' + inst.stageKey, tmp => fillTree(tmp, data.type, g >= 1 ? 1 : Math.floor(g * 5) / 5 + 0.1, data.fruits));
-  if (geom) { const m = new THREE.Mesh(geom, vcMat); m.castShadow = true; m.receiveShadow = true; varySpecimen(m,data.x,data.z); inst.group.add(m); addOutline(m); }
+  const geom = treeGeometry(data.type,g,data.fruits);
+  if (geom) { const m = new THREE.Mesh(geom, vcMat); m.castShadow = true; m.receiveShadow = true; varySpecimen(m,data.x,data.z); inst.group.add(m); addOutline(m,.021); }
 }
 
 function createTreeInstance(data, animate) {
   data.fruits=Math.min(CONFIG.trees[data.type].maxFruits,Math.max(0,Math.ceil(data.fruits||0)));
   data.claimedBy = 0;
-  const group = new THREE.Group(); group.position.set(data.x, 0, data.z);
+  const group = new THREE.Group(); group.position.set(data.x, world.surfaceY(data.x,data.z), data.z);
   scene.add(group);
   const inst = { data, group, stageKey: '', dirty: true, build: animate ? 0 : -1 };
   if (animate) group.scale.setScalar(0.01);
@@ -765,7 +781,7 @@ function openFactory() {
         list.append(row({
           title: p.name, desc: 'Requer ' + need + '  |  Vale ' + Math.round(p.sellPrice * factoryBonus() * priceBonus()) + ' CR cada',
           color: CONFIG.crops[Object.keys(p.from)[0]].color,
-          tag: 'Voce tem ' + state.products[key], tagCls: possible > 0 ? 'good' : '',
+          tag: 'Você tem ' + state.products[key], tagCls: possible > 0 ? 'good' : '',
           buttons: [
             { label: 'Produzir 1', disabled: possible < 1, onClick: () => produce(key, 1) },
             { label: 'Produzir tudo (' + Math.max(0, possible) + ')', disabled: possible < 1, onClick: () => produce(key, possible) }
@@ -824,7 +840,7 @@ function openGeneralStore() {
         species: c.species || {lettuce:'Folhas em roseta',strawberry:'Fruto com aquênios',carrot:'Raiz de reserva',corn:'Espiga de cereal',tomato:'Fruto de solanácea',mushroom:'Fungo de chapéu',grape:'Bagas em cacho',flower:'Floração ornamental',pumpkin:'Fruto de rama',melon:'Fruto de rama',pepper:'Fruto de solanácea',lotus:'Flor aquática',radish:'Raiz arredondada',okra:'Vagem estriada',pineapple:'Fruto de coroa'}[k],
         growing: [['Raridade',seedRarity(c)],['Colheita',c.growTime+' s'],['Água',c.waterUse],['Venda',c.sellPrice+' CR']],
         desc: (c.trait?c.trait+' ':'')+'Pacote de sementes · '+c.seedCost+' CR por unidade',
-        tag: locked ? (state.prestige.rank < (c.prestige || 0) ? 'PRESTIGIO ' + c.prestige : 'NIVEL ' + c.level) : 'Voce tem ' + state.seeds[k], tagCls: locked ? 'bad' : '', locked,
+        tag: locked ? (state.prestige.rank < (c.prestige || 0) ? 'PRESTIGIO ' + c.prestige : 'NIVEL ' + c.level) : 'Você tem ' + state.seeds[k], tagCls: locked ? 'bad' : '', locked,
         buttons: [
           { label: 'Comprar 1', disabled: locked || state.money < c.seedCost, onClick: () => buySeed(k, 1) },
           { label: 'Comprar 5', disabled: locked || state.money < c.seedCost * 5, onClick: () => buySeed(k, 5) }
@@ -839,8 +855,8 @@ function openGeneralStore() {
       const d = CONFIG.trees[k], locked = state.level < d.level;
       treeItems.push({
         thumb:k, color: d.fruitColor, title: 'Muda de ' + d.name,
-        desc: 'Custo ' + d.saplingCost + ' CR  |  Amadurece em ' + d.growTime + 's  |  ate ' + d.maxFruits + ' frutos, 1 a cada ' + d.fruitEvery + 's  |  ' + d.fruit + ' vale ' + d.price + ' CR',
-        tag: locked ? 'NIVEL ' + d.level : 'Voce tem ' + state.saplings[k], tagCls: locked ? 'bad' : '', locked,
+        desc: 'Custo ' + d.saplingCost + ' CR  |  Amadurece em ' + d.growTime + 's  |  até ' + d.maxFruits + ' frutos, 1 a cada ' + d.fruitEvery + 's  |  ' + d.fruit + ' vale ' + d.price + ' CR',
+        tag: locked ? 'NIVEL ' + d.level : 'Você tem ' + state.saplings[k], tagCls: locked ? 'bad' : '', locked,
         buttons: [
           { label: 'Comprar 1', disabled: locked || state.money < d.saplingCost, onClick: () => buySapling(k, 1) },
           { label: 'Comprar 3', disabled: locked || state.money < d.saplingCost * 3, onClick: () => buySapling(k, 3) }
@@ -1099,6 +1115,8 @@ function findTarget() {
   }
   if (target.type) return;
   const c = camera.position;
+  const post=nearPost(c);
+  if(post){target.type='post';target.ref=post;return;}
   if(world.wagon.visible && flat(c,world.wagon.position.x,world.wagon.position.z)<5)target.type='merchant';
   else if (flat(c, world.shopPosition.x, world.shopPosition.z) < 5.5) target.type = 'shop';
   else if (flat(c, world.marketPosition.x, world.marketPosition.z) < 5.5) target.type = 'market';
@@ -1109,6 +1127,7 @@ function findTarget() {
 
 function promptFor() {
   switch (target.type) {
+    case 'post':return 'E · '+target.ref.name+' · registrar visita';
     case 'plot': {
       const p = target.ref;
       if (!p.crop) {
@@ -1142,6 +1161,7 @@ function interact() {
   if (!target.type) return;
   const r = target.ref;
   switch (target.type) {
+    case 'post': registerPost(r);break;
     case 'plot': interactPlot(r); break;
     case 'tree': if(HOTBAR[state.selectedSlot]?.type==='shovel'){
       const i=trees.findIndex(t=>t.data===r),j=state.trees.indexOf(r);
@@ -1323,6 +1343,7 @@ function cullFar() {
 // ======================================================================
 export function initGame(sceneRef, cameraRef, worldRef) {
   scene = sceneRef; camera = cameraRef; world = worldRef;
+  initAtlas(camera);
   plotGroup = new THREE.Group(); scene.add(plotGroup);
   initEffects(scene, camera); initWater(scene); wateringCan=createWateringCan(camera); myPet=companion(scene);
   bus.on('petGesture',({action,duration})=>{
@@ -1463,6 +1484,7 @@ export function updateGame(dt) {
 
   if ((zoneTimer -= dt) <= 0) {
     zoneTimer = 0.4;
+    updateRoute();
     state.zone = world.zoneAt(camera.position.x, camera.position.z);
     if (state.zone === 'ILHA CRISTALINA' && !state.islandVisited) {
       state.islandVisited = true; state.stats.island = 1; bus.emit('island');

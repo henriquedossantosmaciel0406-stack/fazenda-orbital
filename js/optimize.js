@@ -33,7 +33,12 @@ export function mergeMeshes(meshes, rootInv) {
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     bake(m.material, tmpC);
     const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { col[i * 3] = tmpC.r; col[i * 3 + 1] = tmpC.g; col[i * 3 + 2] = tmpC.b; }
+    // Pigmento mais escuro sob a folhagem, independente das sombras da GPU.
+    const normal=g.attributes.normal;
+    for (let i=0;i<n;i++){
+      const light=m.userData.botanical ? .864+.156*normal.getY(i) : 1;
+      col[i*3]=tmpC.r*light;col[i*3+1]=tmpC.g*light;col[i*3+2]=tmpC.b*(.16+.84*light);
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     list.push(g);
   }
