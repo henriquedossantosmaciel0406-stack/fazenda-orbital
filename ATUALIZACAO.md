@@ -43,7 +43,20 @@ O tratamento completo irriga, cura e repõe água e energia na sua fazenda. O cl
 
 ## Zoeiras e clima
 
-Abra **Observatório ADM → Zoeiras**. O alvo inicial é o próprio Rick. Use **Testar** para jogar com um efeito. Em uma sala, escolha um amigo em **Quem recebe** e use **Enviar**. O histórico registra a confirmação ou a recusa. **Parar efeito** encerra a brincadeira do alvo selecionado. Os comandos da prisão e de assistência ficam abaixo das brincadeiras ao escolher um amigo.
+Abra **Observatório ADM → Zoeiras**. O alvo inicial é o próprio Rick. Use **Testar** para jogar com um efeito. Em uma sala, escolha um amigo em **Quem recebe** e use **Enviar**. O histórico registra a confirmação ou a recusa. **Parar efeito** encerra a brincadeira do alvo selecionado. As ações de assistência ficam abaixo das brincadeiras ao escolher um amigo.
+
+### Prisão Orbital
+
+No **Observatório ADM**, abra **Prisão Orbital**. A aba fica visível mesmo sem outros jogadores. **Testar no Rick** inicia a missão completa. **Treinar voo** pula direto para o túnel. Em sala, escolha um amigo e use **Abduzir** ou **Libertar**. A opção de desativar zoeiras continua valendo.
+
+A missão tem quatro etapas e um limite de quatro minutos para liberar a saída.
+
+1. Desative a contenção com as teclas indicadas ou os botões na tela. Cada erro tira um acerto e aumenta o tempo para tentar de novo.
+2. Gire os módulos para levar energia da entrada à saída. **Dica** mostra a posição correta da próxima peça.
+3. Memorize as seis formas coloridas, repita a sequência e confirme a autorização de fuga com os comandos do terminal.
+4. Pilote o drone pelo túnel com **A/D**, as setas ou os botões de faixa. Passe por oito aros. Cada colisão repete apenas o portão atual, com mais tempo.
+
+A classificação final depende dos erros no percurso. Os cristais contam apenas para a missão. **Esc** e **Saída de emergência** encerram a cena sem apagar o progresso da fazenda.
 
 As 14 cenas visuais continuam no catálogo. As seis armadilhas abaixo também afetam os controles. Três pulos encerram qualquer armadilha. Você pode desativar as zoeiras nas configurações.
 

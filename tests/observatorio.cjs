@@ -40,3 +40,21 @@ test('Cada zoeira tem miniatura, exige Rick e só chega ao destinatário escolhi
     assert.throws(()=>verify({nick:'outro'},ticket),e=>e.status===403);
   }
 });
+
+test('A prisão oferece prévias e os dois comandos usam bilhetes individuais',async t=>{
+  const {previews}=await import('../js/observatory-art.js');
+  for(const id of ['arrival','station','tunnel'])assert.match(previews[id],/^data:image\/webp;base64,UklGR/);
+  const before=process.env.ORBITAL_SIGNING_KEY;
+  process.env.ORBITAL_SIGNING_KEY=randomUUID();
+  t.after(()=>{
+    if(before===undefined)delete process.env.ORBITAL_SIGNING_KEY;
+    else process.env.ORBITAL_SIGNING_KEY=before;
+  });
+  for(const command of ['prison','prisonRelease']){
+    const data={room:'AB12CD',nick:'amigo',peer:randomUUID(),command};
+    assert.throws(()=>issue({nick:'outro'},data),e=>e.status===403);
+    const ticket=issue({nick:'rick'},data);
+    assert.equal(verify({nick:'amigo'},ticket).command,command);
+    assert.throws(()=>verify({nick:'outro'},ticket),e=>e.status===403);
+  }
+});

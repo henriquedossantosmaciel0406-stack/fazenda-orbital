@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {state,save} from './state.js';
+import {flightInput,beginFlight,fly} from './prison-flight.js';
+import {state,save,hasOrbitalPass} from './state.js';
 import {closeModal,showResume,showToast} from './ui.js';
 import {play} from './audio.js';
 
@@ -13,6 +14,10 @@ function node(tag,txt,css){const n=document.createElement(tag);if(txt)n.textCont
 function button(label,fn,secondary=false){
   const b=node('button',label,'pointer-events:auto;padding:11px 16px;border:1px solid #577b91;border-radius:5px;background:'+(secondary?'#192b3c':'#1d5465')+';color:#e5f5ff;font:inherit;cursor:pointer;min-height:44px;');
   b.type='button';b.onclick=fn;return b;
+}
+export function testPrison(flightOnly=false){
+  if(!hasOrbitalPass()||state.mode!=='play'||mission||pendingUntil)return {ok:false,error:'Treino indisponível.'};
+  return start(flightOnly)?{ok:true}:{ok:false,error:'Não foi possível iniciar o treino.'};
 }
 export function offerPrison(){
   if(mission)return {ok:true,status:'already-active'};
@@ -100,16 +105,16 @@ function makeScene(){
     for(const sx of [-1.7,1.7])box(g,.65,1.2,1.6,steel,sx,.67,0);
     box(g,4.25,.22,2.3,lightSteel,0,1.32,0);
     box(g,4.1,.10,2.08,dark,0,1.49,0);
-    const back=box(g,3.8,1.65,.22,steel,0,2.19,-.99);back.rotation.x=-.16;
+    const back=box(g,3.8,1.65,.22,steel,0,2.95,-.99);back.rotation.x=-.16;
     const cv=document.createElement('canvas');cv.width=512;cv.height=256;const ctx=cv.getContext('2d');
     const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
-    const screen=mesh(g,new THREE.PlaneGeometry(3.54,1.46),new THREE.MeshBasicMaterial({map:tex}),0,2.2,-.84);screen.rotation.x=-.16;
+    const screen=mesh(g,new THREE.PlaneGeometry(3.54,1.46),new THREE.MeshBasicMaterial({map:tex}),0,2.96,-.84);screen.rotation.x=-.16;
     screenMeshes.push({ctx,tex});
     const status=box(g,2.5,.10,.25,lamp(0x48bdd4),0,1.57,.9);stations.push(status);
     for(let j=0;j<8;j++)box(g,.19,.09,.22,j%3?steel:cyan,(j-3.5)*.31,1.57,.5);
     const fill=new THREE.PointLight([0x50c9ec,0x74dcaf,0xad91ff][i],15,10,2);fill.position.set(0,3.7,1);g.add(fill);
   }
-  const coreStand=mesh(interior,new THREE.CylinderGeometry(1.5,1.6,.2,48),dark,-6.7,1.68,-4.65);
+  mesh(interior,new THREE.CylinderGeometry(1.5,1.6,.2,48),dark,-6.7,1.68,-4.65);
   const core=mesh(interior,new THREE.IcosahedronGeometry(.50,1),new THREE.MeshStandardMaterial({color:0x61d9ee,emissive:0x35a7ca,emissiveIntensity:.75,metalness:.3,roughness:.24}),-6.7,2.28,-4.65);cores.push(core);
   for(let i=0;i<5;i++){
     const m=lamp(0x496477);switches.push(box(interior,.52,.22,.62,m,(i-2)*.68,1.65,-4.6));
@@ -118,15 +123,92 @@ function makeScene(){
   const portal=ring(interior,1.55,.085,green,0,2.3,-10.0);portal.visible=false;
   const floating=new THREE.Group();interior.add(floating);
   for(let i=0;i<8;i++){const s=ring(floating,1.03+i*.07,.019,violet,0,i*.07,0);s.rotation.x=Math.PI/2;}floating.position.set(-6.7,1.75,-4.65);
+  // O astronauta sobe no feixe enquanto a nave cruza a órbita do planeta.
+  const astronaut=new THREE.Group();exterior.add(astronaut);
+  const pearl=material(0xe1edf9,.12,.46),suit=material(0xf88038,.1,.58);
+  const sphere=(parent,mat,x,y,z,w,h,d)=>{
+    const o=mesh(parent,new THREE.SphereGeometry(1,24,16),mat,x,y,z);
+    o.scale.set(w,h,d);return o;
+  };
+  sphere(astronaut,suit,0,1,0,.44,.52,.34);
+  box(astronaut,.61,.68,.37,steel,0,1.08,-.28);
+  box(astronaut,.45,.32,.1,pearl,0,1.1,.32);box(astronaut,.22,.073,.035,cyan,0,1.14,.4);
+  sphere(astronaut,pearl,0,1.77,0,.63,.59,.57);
+  sphere(astronaut,dark,0,1.76,.29,.55,.419,.365);
+  const arms=[];
+  for(const sign of [-1,1]){
+    sphere(astronaut,cyan,sign*.145,1.71,.641,.04,.087,.023);
+    sphere(astronaut,steel,sign*.593,1.8,0,.075,.18,.19);
+    sphere(astronaut,suit,sign*.216,.45,0,.175,.347,.18);
+    sphere(astronaut,pearl,sign*.218,.17,.045,.192,.166,.267);
+    const arm=new THREE.Group();astronaut.add(arm);arms.push(arm);
+    arm.position.set(sign*.397,1.299,0);
+    sphere(arm,pearl,0,-.25,0,.152,.363,.153);
+    sphere(arm,suit,0,-.556,0,.16,.16,.162);
+  }
+  const planet=new THREE.Group();exterior.add(planet);planet.position.set(-24,13,-38);
+  const ocean=new THREE.ShaderMaterial({
+    vertexShader:'varying vec3 n;void main(){n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec3 n;void main(){
+      vec3 v=normalize(n);float q=v.y+.026*sin(v.x*8.)+.02*sin(19.*v.z);
+      vec3 gas=mix(vec3(.13,.22,.65),vec3(.03,.8,.87),.48+.42*cos(19.*q));
+      gas=mix(gas,vec3(.79,.92,1.),.53*smoothstep(.68,.95,sin(q*40.)));
+      gas*=.27+.73*max(0.,dot(v,normalize(vec3(.6,.62,.38))));
+      gl_FragColor=vec4(gas,1.);
+      #include <colorspace_fragment>
+    }`});
+  sphere(planet,ocean,0,0,0,9,9,9);
+  for(const [r,w,c] of [[11,.38,amber],[12,.12,violet],[12.54,.21,cyan]]){
+    const halo=ring(planet,r,w,c);halo.rotation.x=1.34;
+  }
+  planet.rotation.z=.32;
+  const motes=[];
+  for(let i=0;i<28;i++){
+    const dot=mesh(exterior,new THREE.OctahedronGeometry(.06),i%2?cyan:violet);
+    motes.push(dot);
+  }
+  for(let i=0;i<3;i++){
+    const hue=[cyan,amber,violet][i],x=(i-1)*6.7;
+    box(interior,4.94,.12,.07,hue,x,.144,-2.71);
+    for(const side of [-1,1]){
+      box(interior,.115,3.12,.12,hue,x+side*2.41,2.32,-6);
+      box(interior,.245,.08,3,hue,x+side*2.145,.06,-.93);
+    }
+    screenMeshes[i].tex.anisotropy=2;
+  }
+  const helper=new THREE.Group();interior.add(helper);
+  sphere(helper,pearl,0,0,0,.439,.361,.319);
+  sphere(helper,dark,0,.014,.143,.382,.256,.247);
+  for(const s of [-1,1]){
+    sphere(helper,cyan,s*.117,.034,.376,.04,.069,.028);
+    sphere(helper,suit,s*.473,0,0,.116,.186,.15);
+  }
+  cylinder(helper,.025,.028,.213,pearl,0,.4,0);sphere(helper,amber,0,.554,0,.072,.072,.072);
+  ring(helper,.23,.024,cyan,0,-.405,0).rotation.x=Math.PI/2;
+  const tunnelGlow=mesh(interior,new THREE.CircleGeometry(1.53,64),new THREE.ShaderMaterial({
+    uniforms:{time:{value:0}},
+    vertexShader:'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec2 v;uniform float time;
+      void main(){
+        float r=length(v),a=atan(v.y,v.x+.0001),p=time*.84;
+        float u=sin(a*4.+r*13.-p+sin(a*3.+p));
+        float ripple=pow(.5+.5*cos(r*33.-p*2.4+u*2.),6.);
+        vec3 c=mix(vec3(.012,.026,.16),vec3(.025,.47,.72),r*r);
+        c+=vec3(.28,.066,.53)*pow(.5+.5*u,3.);
+        c+=vec3(.34,1.,.87)*(ripple*r*.74+pow(r,14.)+exp(-14.*r));
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }`}),0,2.3,-9.97);
+  tunnelGlow.visible=false;
   interior.visible=false;
-  return {scene,exterior,interior,ship,beam,transport,spot,door,portal,exitLight,stations,screenMeshes,cores,switches,symbols,floating,camera:new THREE.PerspectiveCamera(57,1,.1,160)};
+  return {scene,astronaut,arms,motes,planet,helper,tunnelGlow,exterior,interior,ship,beam,transport,spot,door,portal,exitLight,stations,screenMeshes,cores,switches,symbols,floating,camera:new THREE.PerspectiveCamera(57,1,.1,160)};
 }
 function screen(m,index,title,subtitle,ratio=0){
   const {ctx,tex}=m.screenMeshes[index];ctx.fillStyle='#091e2b';ctx.fillRect(0,0,512,256);
   ctx.strokeStyle='#27586b';ctx.lineWidth=1;for(let i=0;i<512;i+=32){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,256);ctx.stroke();}for(let i=0;i<256;i+=32){ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(512,i);ctx.stroke();}
   ctx.fillStyle='#9ce7ef';ctx.font='bold 25px monospace';ctx.fillText('ORBITAL / 0'+(index+1),24,46);ctx.font='bold 30px monospace';ctx.fillText(title,24,104);ctx.fillStyle='#7da9bb';ctx.font='20px monospace';ctx.fillText(subtitle,24,148);ctx.fillStyle='#1c4353';ctx.fillRect(24,189,464,18);ctx.fillStyle='#65d6df';ctx.fillRect(24,189,464*clamp(ratio,0,1),18);tex.needsUpdate=true;
 }
-function start(){
+function start(flightOnly=false){
   if(mission||state.mode!=='play')return false;
   let visuals;try{visuals=makeScene();}catch(error){console.warn('Prisão orbital:',error.name);showToast('Não foi possível abrir a missão orbital.','bad');return false;}
   save(true);closeModal(false);state.prisonActive=true;state.paused=true;
@@ -138,14 +220,22 @@ function start(){
   top.append(title,button('Saída de emergência',()=>finish(false),true));
   const panel=node('div','','pointer-events:auto;position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(690px,94vw);box-sizing:border-box;background:linear-gradient(150deg,#132638f5,#0d1727f5);border:1px solid #51788d;border-top:3px solid #67c3d7;border-radius:7px;padding:16px 20px;box-shadow:0 16px 50px #0009;');
   const curtain=node('div','','position:absolute;inset:0;background:#050a16;opacity:0;pointer-events:none;transition:opacity 240ms;');
+  root.className='sector-seven';top.className='cell-top';panel.className='cell-controls';
   root.append(curtain,top,panel);document.body.append(root);
-  mission={...visuals,root,panel,title,curtain,hud,hudWasHidden,phase:'intro',start:performance.now(),last:performance.now(),gameTime:0,deadline:Date.now()+240000,step:0,viewX:-6.7,mistakes:0};
+  mission={...visuals,root,panel,title,curtain,hud,hudWasHidden,flightOnly,phase:'intro',startedAt:Date.now(),start:performance.now(),last:performance.now(),gameTime:0,deadline:Date.now()+240000,step:0,viewX:-6.7,mistakes:0};
   for(let i=0;i<3;i++)screen(mission,i,'BLOQUEADO','AGUARDANDO',0);
-  panel.append(node('strong','TRANSMISSÃO INTERCEPTADA'),node('p','Feixe de transporte ativo. Destino: setor de contenção 07.'));
+  if(flightOnly){enterTunnel(mission);return true;}
+  const current=mission;
+  panel.append(node('strong','TRANSMISSÃO INTERCEPTADA'),node('p','A nave está levando você ao setor 07.'),button('Pular cena',()=>{if(mission===current)enterStation(current);}));
   play('prisonArrival');return true;
 }
+function enterStation(m){
+  m.phase='quest';m.start=performance.now();m.exterior.visible=false;m.interior.visible=true;
+  m.curtain.style.opacity='0';m.camera.position.set(-6.7,2.8,2.7);m.camera.lookAt(-6.7,2.46,-4.7);
+  startQTE(m);
+}
 function heading(m,title,desc){
-  m.panel.replaceChildren(node('div','SETOR 07  /  '+String(m.step+1).padStart(2,'0')+' DE 03','color:#78c5d6;font-size:11px;letter-spacing:.16em;margin-bottom:6px;'),node('strong',title,'font-size:20px;'),node('p',desc,'margin:8px 0;color:#b9cfda;line-height:1.45;'));
+  m.panel.replaceChildren(node('div','SETOR 07  /  '+String(m.step+1).padStart(2,'0')+' DE 04','color:#78c5d6;font-size:11px;letter-spacing:.16em;margin-bottom:6px;'),node('strong',title,'font-size:20px;'),node('p',desc,'margin:8px 0;color:#b9cfda;line-height:1.45;'));
 }
 function seq(n,allowed){const a=[];for(let i=0;i<n;i++){let v=allowed[rnd(allowed.length)];while(v===a[i-1]&&allowed.length>1)v=allowed[rnd(allowed.length)];a.push(v);}return a;}
 function startQTE(m,final=false){
@@ -153,9 +243,9 @@ function startQTE(m,final=false){
   drawQTE(m);
 }
 function drawQTE(m,note=''){
-  heading(m,m.finalQte?'Autorização de fuga':'Desativar contenção',note||'Pressione a tecla indicada antes do prazo. Erros reiniciam a sequência.');
+  heading(m,m.finalQte?'Autorização de fuga':'Desativar contenção',note||'Pressione a tecla indicada antes do prazo. Cada erro custa um acerto.');
   const row=node('div','','display:flex;align-items:center;justify-content:space-between;gap:12px;');
-  const label=node('div',m.qRetryUntil?'REINICIANDO':m.qSeq[m.qIndex],'font-size:clamp(32px,7vw,58px);font-weight:800;letter-spacing:.06em;color:#a5f4fa;line-height:1;');
+  const label=node('div',m.qRetryUntil?'RECUPERANDO':m.qSeq[m.qIndex],'font-size:clamp(32px,7vw,58px);font-weight:800;letter-spacing:.06em;color:#a5f4fa;line-height:1;');
   const info=node('div',m.qIndex+' / '+m.qSeq.length+' acertos','color:#8ab7c7;font-variant-numeric:tabular-nums;');row.append(label,info);
   const track=node('div','','height:8px;background:#1b3d51;margin:12px 0;border-radius:5px;overflow:hidden;');
   m.qBar=node('div','','height:100%;width:100%;background:linear-gradient(90deg,#3a95aa,#a0e4ed);border-radius:5px;');track.append(m.qBar);
@@ -166,8 +256,8 @@ function drawQTE(m,note=''){
 }
 function qteFail(m){
   if(m.qRetryUntil)return;
-  m.mistakes++;m.qIndex=0;m.qSeq=seq(m.qSeq.length,keys);m.qRetryUntil=m.gameTime+.65;
-  play('prisonFail');drawQTE(m,'Sequência interrompida. O terminal está reiniciando.');
+  m.mistakes++;m.qIndex=Math.max(0,m.qIndex-1);m.qWindow=Math.min(2,m.qWindow+.22);m.qRetryUntil=m.gameTime+.65;
+  play('prisonFail');drawQTE(m,'Tente novamente. Você tem um pouco mais de tempo.');
 }
 function qteInput(key){
   const m=mission;if(!m||m.phase!=='quest'||m.mode!=='qte'||m.qRetryUntil)return;
@@ -185,11 +275,12 @@ function progress(m){let i=0;while(i<route.length&&correct(i,m.rot[i]))i++;retur
 function startCircuit(m){
   m.mode='circuit';m.initialRot=route.map((_,i)=>i%2?1+Math.floor(Math.random()*3):0);
   m.initialRot[0]=1+Math.floor(Math.random()*3);m.rot=m.initialRot.slice();m.cMoves=0;m.hintIndex=-1;
-  m.deadline=Math.max(m.deadline,Date.now()+120000);drawCircuit(m);
+  drawCircuit(m);
 }
 function drawCircuit(m,note=''){
   heading(m,'Restaurar o fluxo de energia',note||'Gire as cinco conexões até ligar a entrada à saída. A energia percorre os tubos conectados.');
   const count=progress(m);
+  if(m.cMoves>=7&&m.hintIndex<0)m.hintIndex=count;
   const board=node('div','','display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-width:340px;margin:8px auto;');
   const cellLabels=['2','3','','1','4','5'];
   for(let cell=0;cell<6;cell++){
@@ -225,13 +316,29 @@ function drawMemory(m,note=''){
   m.memStrip=node('div','','display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;');
   m.memory.forEach((v,i)=>{const n=node('span',m.gameTime<m.memShowUntil?glyphs[v]:i<m.memIndex?'OK':'—','text-align:center;padding:12px 3px;background:#152b3d;border:1px solid #4c728b;border-radius:4px;font-size:12px;');m.memStrip.append(n);});
   const row=node('div','','display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px;');
-  glyphs.forEach((name,i)=>row.append(button(name,()=>memoryInput(i))));
+  const showing=m.gameTime<m.memShowUntil;
+  m.memStrip.className='memory-strip';
+  const signs=['◆','●','▲','■'];
+  [...m.memStrip.children].forEach((el,i)=>{
+    if(showing||i<m.memIndex){
+      el.textContent=signs[m.memory[i]];
+      el.style.color='#'+colors[m.memory[i]].toString(16);
+      el.setAttribute('aria-label',glyphs[m.memory[i]]);
+    }
+  });
+  m.showing=showing;
+  glyphs.forEach((name,i)=>{
+    const btn=button('',()=>memoryInput(i));
+    btn.disabled=showing;btn.setAttribute('aria-label',name);
+    btn.append(node('span',signs[i],'display:block;font-size:22px;color:#'+colors[i].toString(16)),node('small',name));
+    row.append(btn);
+  });
   m.panel.append(m.memStrip,row);
   screen(m,2,'CHAVE','MEMORIA '+m.memIndex+'/6',m.memIndex/6);
 }
 function memoryInput(i){
   const m=mission;if(!m||m.mode!=='memory'||m.gameTime<m.memShowUntil)return;
-  if(m.memory[m.memIndex]!==i){m.mistakes++;m.memIndex=0;m.memory=seq(6,[0,1,2,3]);m.memShowUntil=m.gameTime+5.2;play('prisonFail');drawMemory(m,'Código inválido. Um novo código foi gerado.');return;}
+  if(m.memory[m.memIndex]!==i){m.mistakes++;m.memIndex=0;m.memStart=m.gameTime;m.memShowUntil=m.gameTime+5.2;play('prisonFail');drawMemory(m,'Tente outra vez. A sequência é a mesma.');return;}
   m.memIndex++;play('prisonPass');if(m.memIndex===m.memory.length){startQTE(m,true);return;}drawMemory(m,'Código confirmado: '+m.memIndex+'/6.');
 }
 function advance(m){
@@ -239,10 +346,25 @@ function advance(m){
   screen(m,m.step,'LIBERADO','AUTORIZADO',1);m.step++;
   if(m.step===1){m.viewX=0;startCircuit(m);}
   else if(m.step===2){m.viewX=6.7;startMemory(m);}
-  else{
-    m.phase='exit';m.start=performance.now();m.exitLight.material.color.setHex(0x75d4ab);m.exitLight.material.emissive.setHex(0x75d4ab);m.portal.visible=true;
-    m.panel.replaceChildren(node('strong','AUTORIZAÇÃO CONCEDIDA','font-size:22px;color:#8de2c3;'),node('p','Os três setores estão liberados. Falhas durante a fuga: '+m.mistakes+'.'),button('Iniciar transporte de retorno',()=>{m.phase='return';m.start=performance.now();m.panel.replaceChildren(node('strong','ROTA DE RETORNO'),node('p','Transporte para a colônia confirmado.'));play('prisonArrival');}));play('mission');
-  }
+  else enterTunnel(m);
+}
+function enterTunnel(m){
+  m.exterior.visible=false;m.curtain.style.opacity='0';
+  beginFlight(m,{node,button,complete:unlock});
+}
+function unlock(m){
+  m.phase='exit';m.mode='done';m.start=performance.now();m.tunnelGlow.visible=m.portal.visible=true;
+  m.exitLight.material.color.setHex(0x75d4ab);m.exitLight.material.emissive.setHex(0x75d4ab);
+  const seconds=Math.ceil((Date.now()-m.startedAt)/1000);
+  const rank=m.mistakes===0?'S':m.mistakes<=2?'A':m.mistakes<=5?'B':'C';
+  m.camera.position.set(0,2.5,-6.34);m.camera.lookAt(0,2.2,-10);
+  m.panel.replaceChildren(node('strong',(m.flightOnly?'TREINO CONCLUÍDO':'PASSAGEM LIBERADA')+' · CLASSE '+rank),
+    node('p',seconds+' s  ·  '+m.passed+' cristais  ·  '+m.collisions+' colisões  ·  '+m.mistakes+' erros no total'),
+    button('Voltar à fazenda',()=>{
+      m.phase='return';m.start=performance.now();
+      m.panel.replaceChildren(node('strong','ROTA DE RETORNO'),node('p','Transporte para a colônia confirmado.'));play('prisonArrival');
+    }));
+  play('mission');
 }
 function finish(completed){
   const m=mission;if(!m)return;mission=null;m.root.remove();
@@ -256,6 +378,9 @@ export function cancelPrison(){pendingUntil=0;finish(false);nextOffer=0;return {
 addEventListener('keydown',e=>{
   if(!mission)return;
   if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish(false);return;}
+  if(mission.phase==='flight'&&['KeyA','KeyD','ArrowLeft','ArrowRight','Space'].includes(e.code)){
+    e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)flightInput(mission,e.code);return;
+  }
   if(mission.mode==='qte'&&!e.repeat&&/^Key[WASDE]$/.test(e.code)){e.preventDefault();e.stopImmediatePropagation();qteInput(e.code.slice(3));return;}
   if(!['Tab','Enter','Space'].includes(e.code))e.preventDefault();e.stopImmediatePropagation();
 },true);
@@ -264,31 +389,54 @@ function frame(renderer,aspect){
   const m=mission;if(!m)return false;
   const now=performance.now(),t=(now-m.start)/1000;
   const dt=clamp((now-m.last)/1000,0,.10);m.last=now;if(!document.hidden)m.gameTime+=dt;
-  if(Date.now()>m.deadline){finish(false);return false;}
-  m.title.textContent='PRISÃO ORBITAL / SETOR 07 · '+Math.max(0,Math.ceil((m.deadline-Date.now())/1000))+' s';
+  if(Date.now()>m.deadline&&m.phase!=='exit'&&m.phase!=='return'){finish(false);return false;}
+  const remaining=Math.max(0,Math.ceil((m.deadline-Date.now())/1000));
+  const label=m.phase==='exit'||m.phase==='return'?'SAÍDA LIBERADA':remaining+' s';
+  const title='PRISÃO ORBITAL / SETOR 07 · '+label;
+  if(m.title.textContent!==title)m.title.textContent=title;
   if(m.camera.aspect!==aspect){m.camera.aspect=aspect;m.camera.updateProjectionMatrix();}
-  if(m.phase==='intro'){
+  const mobile=aspect<.87;
+  const fov=mobile?78:57;
+  if(m.camera.fov!==fov){m.camera.fov=fov;m.camera.updateProjectionMatrix();}
+  if(m.phase==='flight'){
+    fly(m,dt);
+  }else if(m.phase==='intro'){
     const k=ease(Math.min(1,t/2.8));m.ship.position.set(0,23-11*k,0);m.ship.rotation.y=t*.43;
     m.beam.visible=t>1.8;m.transport.visible=m.beam.visible;m.beam.material.opacity=.16+.035*Math.sin(t*3);m.transport.position.y=(t*.9)%2.1;
-    const rise=ease(clamp((t-3.0)/2.7,0,1)),orbit=ease(clamp(t/3,0,1));
-    m.camera.position.set((9-6*orbit)*(1-rise),2.1+9.3*rise,(16-7*orbit)*(1-rise)+.4);m.camera.lookAt(0,7+4*rise,0);
+    const rise=ease(clamp((t-2.1)/3.3,0,1)),orbit=ease(clamp(t/4,0,1));
+    m.astronaut.position.y=rise*10.43;m.astronaut.rotation.y=.48*Math.sin(1.8*t);
+    m.arms.forEach((arm,i)=>arm.rotation.z=(i?1:-1)*(.26+rise*1.7+.16*Math.sin(t*5+i)));
+    m.motes.forEach((o,i)=>{
+      const a=i*2.4+t,r=1.12+.57*Math.sin(i);
+      o.visible=m.beam.visible;o.position.set(Math.cos(a)*r,(i*.68+t*2.7)%11,Math.sin(a)*r);
+    });
+    m.camera.position.set(6-9*orbit,3.2+rise*5,(mobile?17:20)-4*rise);
+    m.camera.lookAt(0,5.4+3.75*rise,0);
     m.curtain.style.opacity=String(clamp((t-5.4)*2.6,0,1));
-    if(t>=6){m.phase='quest';m.start=now;m.exterior.visible=false;m.interior.visible=true;m.curtain.style.opacity='0';m.camera.position.set(-6.7,2.8,2.7);startQTE(m);}
+    if(t>=6)enterStation(m);
   }else if(m.phase==='return'){
+    m.astronaut.rotation.y=.5;m.astronaut.position.y=0;m.motes.forEach(o=>o.visible=false);m.transport.visible=false;
     m.interior.visible=false;m.exterior.visible=true;m.ship.position.set(0,12+t*9,0);m.ship.rotation.y=t*.45;m.camera.position.set(8,2.4,13);m.camera.lookAt(0,Math.min(26,12+t*7),0);m.beam.visible=t<.7;m.transport.visible=m.beam.visible;
     m.curtain.style.opacity=String(clamp((t-1.8)*2,0,1));if(t>2.4){finish(true);return false;}
   }else{
     const x=m.phase==='exit'?0:m.viewX;
-    m.camera.position.x+=(x-m.camera.position.x)*(1-Math.exp(-dt*5));m.camera.position.y=2.8;m.camera.position.z=2.7;
-    m.camera.lookAt(x,1.85,m.phase==='exit'?-10:-4.7);
+    m.camera.position.x+=(x-m.camera.position.x)*(1-Math.exp(-dt*5));m.camera.position.y=3.2;m.camera.position.z=m.phase==='exit'?-6.34:mobile?3.2:1.4;
+    m.camera.lookAt(x,m.phase==='exit'?1.98:mobile?1.45:1.88,m.phase==='exit'?-10:-4.7);
+    m.helper.visible=m.phase!=='exit';
+    m.helper.position.set(m.camera.position.x+(mobile?1.25:2.13),3.51+.11*Math.sin(m.gameTime*2.15),m.phase==='exit'?-9.6:-3.87);
+    m.helper.rotation.y=-.32+.18*Math.sin(m.gameTime);
+    if(m.mode==='memory')m.symbols.forEach((o,i)=>o.scale.setScalar(m.showing&&i===m.memory[Math.floor((m.gameTime-m.memStart)/.866)%6]?1.56:1));
     m.cores.forEach(o=>{o.rotation.y+=dt*.85;o.position.y=2.28+.11*Math.sin(m.gameTime*2.5);});
     m.floating.rotation.y+=dt*.25;m.symbols.forEach(o=>o.rotation.y+=dt*.6);
-    if(m.phase==='exit'){m.door.position.y=Math.min(5.1,t*2);}
+    if(m.phase==='exit'){
+      m.door.position.y=Math.min(5.1,t*2);
+      m.tunnelGlow.material.uniforms.time.value=t;
+    }
     else if(m.mode==='qte'){
       if(m.qRetryUntil){if(m.gameTime>=m.qRetryUntil){m.qRetryUntil=0;m.qStart=m.gameTime;m.qLimit=m.qStart+m.qWindow;drawQTE(m);}}
       else if(m.gameTime>m.qLimit)qteFail(m);
       else if(m.qBar)m.qBar.style.width=(100*clamp((m.qLimit-m.gameTime)/m.qWindow,0,1)).toFixed(1)+'%';
-    }else if(m.mode==='memory'&&m.gameTime>=m.memShowUntil&&m.memStrip?.firstElementChild?.textContent===glyphs[m.memory[0]])drawMemory(m,'Agora reproduza o código.');
+    }else if(m.mode==='memory'&&m.gameTime>=m.memShowUntil&&m.showing)drawMemory(m,'Agora reproduza o código.');
   }
   renderer.render(m.scene,m.camera);return true;
 }

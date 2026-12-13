@@ -1,3 +1,4 @@
+import {testPrison} from './orbital-prison.js';
 import {state,save,hasOrbitalPass,waterCap,maxEnergy} from './state.js';
 import {CONFIG} from './config.js';
 import {api} from './cloud.js';
@@ -116,9 +117,9 @@ export function showObservatory(back){
     const shot=previews[sky?.id];
     if(shot)header.style.backgroundImage='linear-gradient(0deg,#0b1232f2,#11162c2b),url("'+shot+'")';
     body.append(header);
-    const {box,index}=makeTabs(body,['Resumo','Clima e hora','Eventos','Cultivos','Zoeiras','Histórico']);
+    const {box,index}=makeTabs(body,['Resumo','Clima e hora','Eventos','Cultivos','Zoeiras','Prisão Orbital','Histórico']);
     initialTab=index;
-    document.getElementById('modalHint').textContent=index===4?'Teste no Rick ou escolha um amigo da sala. As zoeiras podem ser desativadas nas configurações.':'Clima e horário afetam o mundo. Cultivos afetam sua fazenda.';
+    document.getElementById('modalHint').textContent=index===5?'Use Esc ou Saída de emergência para voltar à fazenda.':index===4?'Teste no Rick ou escolha um amigo da sala. As zoeiras podem ser desativadas nas configurações.':'Clima e horário afetam o mundo. Cultivos afetam sua fazenda.';
     const result=el('div','adm-result',busy?'Aguardando resposta…':history.length?history[0].scope+' · '+history[0].label:'');
     result.setAttribute('role','status');if(history.length&&!history[0].ok)result.classList.add('failed');box.prepend(result);
     const grid=el('div','admin-grid');
@@ -227,6 +228,34 @@ export function showObservatory(back){
           bar.append(command(label,()=>send(player,id,label)));
         box.append(section('Fazenda e prisão · '+player.nick),bar);
       }
+    }else if(index===5){
+      const player=players.find(p=>p.id===playerId);
+      if(!player)playerId='';
+      const cell=card('Treino do Rick','Jogue a missão inteira ou treine o último trecho. O treino acontece só na sua tela.');
+      const preview=flight=>{
+        if(busy||!active())return;
+        const result=testPrison(flight);
+        log(result.ok?(flight?'Voo de treino':'Prisão Orbital iniciada'):result.error,'Teste',result.ok);
+        if(!result.ok)refreshModal();
+      };
+      const demo=el('div','adm-hours');
+      demo.append(command('Testar no Rick',()=>preview(false)),command('Treinar voo',()=>preview(true)));
+      cell.append(demo);
+      const actions=card('Controle da sala',players.length?'Escolha um amigo para abduzir ou libertar.':'Entre em uma sala com um amigo para liberar os controles.');
+      const select=picker('Jogador',[['','Selecione um amigo'],...players.map(p=>[p.id,p.nick])],playerId,v=>{playerId=v;refreshModal();});
+      select.querySelector('select').disabled=!players.length||busy;
+      const bar=el('div','adm-hours');
+      for(const [id,label] of [['prison','Abduzir'],['prisonRelease','Libertar']]){
+        const btn=command(label,()=>{if(player)send(player,id,label);},id==='prison'?'danger':'');
+        btn.disabled=!player||busy;bar.append(btn);
+      }
+      actions.append(select,bar,command('Atualizar sala',refreshModal,'secondary'));
+      const strip=el('div','cell-strip');
+      for(const [id,title] of [['arrival','Abdução'],['station','Terminais'],['tunnel','Fuga de drone']]){
+        const fig=el('figure'),img=el('img');img.src=previews[id];img.alt='';
+        fig.append(img,el('figcaption',null,title));strip.append(fig);
+      }
+      grid.append(actions,cell);box.append(grid,strip);
     }else{
       if(!history.length)box.append(el('p','adm-copy','Os últimos 32 comandos desta sessão aparecerão aqui.'));
       for(const h of history)box.append(row({title:h.label,desc:h.scope,tag:h.clock,tagCls:h.ok?'good':'bad'}));

@@ -177,7 +177,7 @@ export function buildDistricts(scene,world){
     }
     for(let k=0;k<4;k++)piece(ridge,geo('oct',1,0),0xaa96d7,x+r*.86*sin(k),y-r-1.63*k,z+2*cos(k),.53,.96,.57);
   }
-  // Bordas de plantio com sarrafos, sinalização e uma passarela de entrada.
+  // Bordas de plantio com sarrafos e uma passarela de entrada.
   const beds=new THREE.Group();scene.add(beds);
   for(const x of [-51.81,-12.22]){
     for(let k=0;k<18;k++){
@@ -189,18 +189,6 @@ export function buildDistricts(scene,world){
   for(let k=0;k<22;k++){
     const x=-50.8+k*1.789;
     if(x<-34||x>-30)box(beds,k%2?0xf1ba72:0xcc8f62,x,.24,-2.77,1.753,.135,.272);
-  }
-  for(const s of [-1,1]){
-    const x=-32+s*3.95;
-    disk(beds,wood,x,2.496,-10.4,.096,4.87);
-    disk(beds,cream,x,4.52,-10.4,.13,.23);
-    stone(beds,gold,x,5.025,-10.4,.205,.21,.205);
-  }
-  for(let i=0;i<12;i++){
-    const a=(i+.5)/12,x=-35.96+7.92*a,y=4.779-2.6*a*(1-a);
-    const ribbon=box(beds,0x563849,x,y,-10.4,.7,.039,.039);
-    ribbon.rotation.z=(a-.5)*.65;
-    piece(beds,geo('cone',.316,.645,3),[clay,gold,sea,cream][i%4],x,y-.321,-10.4).rotation.x=Math.PI;
   }
   const airship=pivot(scene,0,0,0);
   stone(airship,cream,0,0,0,6.8,2.79,2.81);
