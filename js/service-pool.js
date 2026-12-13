@@ -18,6 +18,7 @@ export async function serviceRequest(route,options={},settings={}){
     }
     try{
       const response=await send(route,options,settings.timeout||11000);
+      if(response.status===503&&response.headers.get('X-Orbital-Cloud')==='paused')return response;
       if(response.status<500){preferred=index;return response;}
       preferred=(index+1)%servers.length;
       if(!settings.replay||settings.singleHttpFailure||step===servers.length-1)return response;

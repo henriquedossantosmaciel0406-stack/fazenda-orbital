@@ -3,6 +3,7 @@ import {flightInput,beginFlight,fly} from './prison-flight.js';
 import {state,save,hasOrbitalPass} from './state.js';
 import {closeModal,showResume,showToast} from './ui.js';
 import {play} from './audio.js';
+import {visiting} from './cloud.js';
 
 let mission=null,nextOffer=0,pendingUntil=0;
 const keys=['W','A','S','D','E'],ease=t=>t*t*(3-2*t);
@@ -18,6 +19,10 @@ function button(label,fn,secondary=false){
 export function testPrison(flightOnly=false){
   if(!hasOrbitalPass()||state.mode!=='play'||mission||pendingUntil)return {ok:false,error:'Treino indisponível.'};
   return start(flightOnly)?{ok:true}:{ok:false,error:'Não foi possível iniciar o treino.'};
+}
+export function visitorPrison(){
+  if(!visiting||mission||pendingUntil||state.mode!=='play')return false;
+  return start();
 }
 export function offerPrison(){
   if(mission)return {ok:true,status:'already-active'};

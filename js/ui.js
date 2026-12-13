@@ -1,3 +1,4 @@
+import {visitorPrison} from './orbital-prison.js';
 import {setSprite} from './pixel-sprites.js';
 import {hosted,setProfile,api,enterCloud,enterVisitor,visiting,settle} from './cloud.js';
 import {saveKeyFor} from './accounts.js';
@@ -438,6 +439,9 @@ export function openPauseMenu() {
       box.append(
         menuButton('Continuar', () => closeModal()),
         ...(adminSession?[menuButton('Observatório ADM',openAdmin)]:[]),
+        ...(visiting?[menuButton('Prisão Orbital · Solo',()=>{
+          if(!visitorPrison())showToast('Missão indisponível agora.','info');
+        })]:[]),
         menuButton('Mochila',()=>{closeModal(false);toggleInventory();},'secondary'),
         menuButton('Mapa',()=>bus.emit('atlas'),'secondary'),
         menuButton('Meus pets',()=>{closeModal(false);toggleInventory(3);},'secondary'),
@@ -580,9 +584,11 @@ export async function showLogin() {
     }
     return {nick:r.nick,orbitalPass:r.orbitalPass===true,imported:!!r.imported};
   };
+  let cloudPaused=false;
   if(!location.search.includes('relogin')){
     const auto=hosted?await api('session'):autoLogin();
     if(auto?.ok)return hosted?enter(auto):auto;
+    cloudPaused=auto?.code==='CLOUD_PAUSED';
   }
   return new Promise(resolve=>{
     const box=$('login'),form=$('authForm'),msg=$('authMsg');
@@ -611,6 +617,19 @@ export async function showLogin() {
       $('authSubmit').textContent=m==='login'?'Entrar':m==='recover'?'Redefinir senha':'Criar conta e jogar';
     };
     $('tabLogin').onclick=()=>setMode('login');$('tabRegister').onclick=()=>setMode('register');$('tabRecover').onclick=()=>setMode('recover');setMode('login');
+    function maintenance(){
+      box.classList.add('cloud-paused');
+      const notice=el('section','cloud-notice');
+      notice.setAttribute('role','status');
+      notice.append(el('strong',null,'Contas em pausa'),
+        el('p',null,'Jogue em uma fazenda separada, salva só neste navegador. Seu progresso de visitante não será transferido para a conta.'),
+        el('p',null,'Para jogar a fuga, abra o menu de pausa e escolha Prisão Orbital · Solo.'));
+      const check=el('button',null,'Verificar conexão da conta');
+      check.type='button';check.onclick=()=>location.replace(location.pathname);
+      demo.before(notice);demo.after(check);
+      $('authLocation').textContent='';
+    }
+    if(cloudPaused)maintenance();
     form.onsubmit=async e=>{
       e.preventDefault();if(busy)return;
       const nick=$('authNick').value.trim(),pass=$('authPass').value;
@@ -630,7 +649,7 @@ export async function showLogin() {
             const created=await api('register',{...data,initialSave});if(created.ok)r={...created,imported:true};else if(created.status!==409)r=created;
           }
         }else r=mode==='register'?await register(nick,pass):await login(nick,pass);
-        if(!r.ok){msg.textContent=r.error;play('error');return;}
+        if(!r.ok){if(r.code==='CLOUD_PAUSED')maintenance();msg.textContent=r.error;play('error');return;}
         if(!hosted)setRemember(r.nick,remember());
         box.classList.add('hidden');resolve(hosted?enter(r):r);
       }catch{msg.textContent='Falha ao abrir a conta. Tente novamente.';}

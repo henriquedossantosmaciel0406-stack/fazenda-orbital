@@ -3,6 +3,7 @@ const { promisify } = require('node:util');
 const scrypt = promisify(crypto.scrypt);
 const original=require('./store.cjs');
 const storage=require('./vega.cjs');
+const gate=require('./storage-gate.cjs');
 const {hash,fail}=original;
 const cloud=!!(process.env.VERCEL||process.env.BLOB_READ_WRITE_TOKEN);
 const primary=cloud?storage.primary:original;
@@ -34,6 +35,7 @@ async function body(req){
   throw fail(400,'Dados inválidos.');
 }
 async function current(req,fresh=false){
+  await gate.requireReady();
   const preferArchive=hasCookie(req,'orbital_profile')?.endsWith('=archive');
   req.archive=cloud && !!hasCookie(req,'orbital_vega') && (preferArchive||!hasCookie(req,'orbital'));
   const prefix=cookieName(req.archive)+'=';
@@ -89,6 +91,7 @@ module.exports=async function api(req,res,route,attempt=0){
   const send=(status,data)=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}).end(JSON.stringify(data));
   try{
     if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)throw fail(403,'Origem inválida.');
+    await gate.requireReady();
     if(route==='session'&&req.method==='GET')return send(200,{...view((await current(req,cloud)).a),profile:req.archive?'archive':'main'});
     if(req.method!=='POST')throw fail(405,'Método inválido.');
     const data=await body(req);req.body=data;
@@ -170,7 +173,12 @@ module.exports=async function api(req,res,route,attempt=0){
     }
     if(route==='logout'){a.sessions=a.sessions.filter(s=>s.hash!==key);await backend(req).write(a);cookie(req,res,'',0);return send(200,{ok:true});}
     throw fail(404,'Rota desconhecida.');
-  }catch(e){if(e.retryable&&attempt<3){await new Promise(resolve=>setTimeout(resolve,150*(2**attempt)+Math.random()*150));return api(req,res,route,attempt+1);}const code=e.retryable?'STORAGE_CONFLICT':e.status?'HTTP_'+e.status:'STORAGE_ERROR';if(route==='save')console.warn('orbital-save-failed',code,e.name,'attempt',attempt);else if(!e.status)console.error('Falha no serviço de contas:',e.code||e.name);send(e.status||500,{ok:false,code,error:e.status?e.message:'Falha ao acessar os dados do servidor.'});}
+  }catch(e){
+    if(e.code==='CLOUD_PAUSED'||gate.suspended(e)){
+      res.setHeader('X-Orbital-Cloud','paused');
+      return send(503,{ok:false,code:'CLOUD_PAUSED',error:gate.paused().message});
+    }
+    if(e.retryable&&attempt<3){await new Promise(resolve=>setTimeout(resolve,150*(2**attempt)+Math.random()*150));return api(req,res,route,attempt+1);}const code=e.retryable?'STORAGE_CONFLICT':e.status?'HTTP_'+e.status:'STORAGE_ERROR';if(route==='save')console.warn('orbital-save-failed',code,e.name,'attempt',attempt);else if(!e.status)console.error('Falha no serviço de contas:',e.code||e.name);send(e.status||500,{ok:false,code,error:e.status?e.message:'Falha ao acessar os dados do servidor.'});}
 };
 
 module.exports.current=current;

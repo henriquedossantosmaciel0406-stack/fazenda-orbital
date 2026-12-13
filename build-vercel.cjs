@@ -7,7 +7,7 @@ for(const file of ['js/sky-art.js','js/scenery.js','js/mischief.js','js/player.j
   const check=spawnSync(process.execPath,['--input-type=module','--check'],{input:fs.readFileSync(path.join(__dirname,file),'utf8'),encoding:'utf8'});
   if(check.status!==0)throw Error('Falha de sintaxe: '+file+'\n'+(check.stderr||check.error));
 }
-for(const file of ['server/http-rooms.cjs','server/pranks.cjs','server/accounts.cjs','server/vega.cjs']){
+for(const file of ['server/storage-gate.cjs','server/http-rooms.cjs','server/pranks.cjs','server/accounts.cjs','server/vega.cjs']){
   const check=spawnSync(process.execPath,['--check',path.join(__dirname,file)],{encoding:'utf8'});
   if(check.status!==0)throw Error('Falha de sintaxe: '+file+'\n'+(check.stderr||check.error));
 }
@@ -28,14 +28,26 @@ fs.writeFileSync(path.join(out,'index.html'),page);
 
 if(process.env.VERCEL_ENV==='production'){
   const {verifyStorage}=require('./server/vega.cjs');
+  const {suspended}=require('./server/storage-gate.cjs');
+  const version=process.env.VERCEL_URL||process.env.VERCEL_DEPLOYMENT_ID;
+  function mark(verified){
+    if(!version)throw Error('Identificação da publicação ausente.');
+    fs.writeFileSync(path.join(__dirname,'server/storage-state.json'),JSON.stringify({version,verified}));
+  }
   // Registre somente categorias conhecidas, sem URLs, credenciais ou dados de contas.
   async function checkAccounts(){
     for(let attempt=1;attempt<=3;attempt++){
       try{
         await verifyStorage();
+        mark(true);
         console.log('Contas: leitura, gravação e controle de versão verificados.');
         return;
       }catch(error){
+        if(suspended(error)&&process.env.BLOB_READ_WRITE_TOKEN){
+          mark(false);
+          console.warn('Blob suspenso. Somente visitantes até a verificação completa das contas.');
+          return;
+        }
         const kind=error.constructor?.name;
         const reason=String(error.message);
         const category=!process.env.BLOB_READ_WRITE_TOKEN?'missing-token':

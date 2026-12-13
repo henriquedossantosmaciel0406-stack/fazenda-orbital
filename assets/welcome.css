@@ -71,3 +71,9 @@
 @media(prefers-reduced-motion:reduce){
   #app *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
 }
+
+#app #login.cloud-paused :is(.auth-tabs,#authForm,#authLocation){display:none}
+#app #login.cloud-paused .cloud-notice strong{font:700 25px/1.2 var(--type);color:var(--sun)}
+#app #login.cloud-paused .cloud-notice p{font:500 16px/1.34 var(--type);color:var(--foam);margin:10px 0 0}
+#app #login.cloud-paused #guestPlay{background:var(--leaf);color:var(--deep)}
+#app #login.cloud-paused #guestPlay small{color:#123741}

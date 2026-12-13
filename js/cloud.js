@@ -6,7 +6,9 @@ export function setProfile(profile){archiveProfile=profile==='archive';}
 export let visiting=false;
 export function enterVisitor(){visiting=true;}
 let revision=0,nick='',queued,flight=null,retry=0,blocked=false,urgent=false;
-const SAVE_INTERVAL=45000;
+// A cópia local continua a cada 8 s. Agrupe apenas envios automáticos.
+const SAVE_INTERVAL=300000;
+let confirmed;
 const pendingKey=()=> (archiveProfile?'vega-pendente:':'orbital-pendente:')+nick.toLowerCase();
 export async function api(route,data){
   try{
@@ -30,6 +32,7 @@ function journal(){
 }
 export function enterCloud(result,key){
   nick=result.nick;revision=result.revision;blocked=false;
+  confirmed=JSON.stringify(result.save);lastSuccess=Date.now();
   let pending=null;
   try{pending=JSON.parse(localStorage.getItem(pendingKey())||'null');}catch{}
   const acknowledged=pending&&pending.revision+1===revision&&result.lastSaveId&&result.lastSaveId===pending.sending;
@@ -58,6 +61,12 @@ export function enterCloud(result,key){
 export function queueSave(data,immediate=false){
   if(!hosted||!nick)return;
   // Snapshot independente do estado mutável, inclusive durante falhas de conexão.
+  const serialized=JSON.stringify(data);
+  if(serialized===(sending?JSON.stringify(sending.save):confirmed)){
+    if(queued){queued=null;urgent=false;journal();}
+    if(immediate&&sending&&!flight&&!blocked)void flush();
+    return;
+  }
   queued=makeEntry(data);journal();
   if(blocked)return;
   if(immediate){
@@ -79,7 +88,7 @@ export async function flush(){
   flight=(async()=>{
     const r=await api('save',{nick,profile:archiveProfile?'archive':'main',revision,opId:sending.id,save:sending.save});
     if(r.ok){
-      revision=r.revision;lastSuccess=Date.now();sending=null;failures=0;journal();message('');
+      revision=r.revision;lastSuccess=Date.now();confirmed=JSON.stringify(sending.save);sending=null;failures=0;journal();message('');
     }else{
       // Versões anteriores do servidor retornavam 409 para colisões temporárias do Blob.
       const transient=r.status===409&&r.error==='A conta mudou em outro aparelho. Tente de novo.';
