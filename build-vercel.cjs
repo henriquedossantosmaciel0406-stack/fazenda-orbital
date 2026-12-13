@@ -27,8 +27,30 @@ const page=fs.readFileSync(path.join(__dirname,'index.html'),'utf8')
 fs.writeFileSync(path.join(out,'index.html'),page);
 
 if(process.env.VERCEL_ENV==='production'){
-  require('./server/vega.cjs').verifyStorage().then(()=>console.log('Contas: leitura, gravação e controle de versão verificados.')).catch(error=>{
-    console.error('Teste do armazenamento privado de contas:',error.name);
-    process.exitCode=1;
-  });
+  const {verifyStorage}=require('./server/vega.cjs');
+  // Registre somente categorias conhecidas, sem URLs, credenciais ou dados de contas.
+  async function checkAccounts(){
+    for(let attempt=1;attempt<=3;attempt++){
+      try{
+        await verifyStorage();
+        console.log('Contas: leitura, gravação e controle de versão verificados.');
+        return;
+      }catch(error){
+        const kind=error.constructor?.name;
+        const reason=String(error.message);
+        const category=!process.env.BLOB_READ_WRITE_TOKEN?'missing-token':
+          /quota|limit exceeded|suspended|store is blocked|payment|usage cap/i.test(reason)?'quota-or-blocked':
+          /forbidden|access denied|unauthorized|invalid token/i.test(reason)?'access':
+          /private|public/i.test(reason)?'visibility':
+          /network|timeout|fetch failed|internal server error|temporarily|ECONN/i.test(reason)?'network':
+          /versão|vega|gravação|progresso/i.test(reason)?'consistency':'unknown';
+        console.error('Verificação do armazenamento',attempt,category,/^[A-Za-z]+Error$/.test(kind)?kind:'Error');
+        if(attempt===3||['access','quota-or-blocked','missing-token','visibility'].includes(category)||/aceitou uma gravação desatualizada/.test(reason)){
+          process.exitCode=1;return;
+        }
+        await new Promise(resolve=>setTimeout(resolve,attempt*2400));
+      }
+    }
+  }
+  void checkAccounts();
 }
