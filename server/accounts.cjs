@@ -26,15 +26,14 @@ async function body(req){
   try{const d=JSON.parse(Buffer.concat(chunks));if(d&&typeof d==='object'&&!Array.isArray(d))return d;}catch{}
   throw fail(400,'Dados inválidos.');
 }
-async function current(req,fresh=false){
-
+async function current(req){
   if(hasCookie(req,'orbital_profile')&&!['orbital_profile=main','orbital_profile=archive'].includes(hasCookie(req,'orbital_profile')))throw fail(401,'Entre na sua conta original.');
   const preferArchive=hasCookie(req,'orbital_profile')?.endsWith('=archive');
   req.archive=cloud && !!hasCookie(req,'orbital_vega') && (preferArchive||!hasCookie(req,'orbital'));
   const prefix=cookieName(req.archive)+'=';
   const raw=hasCookie(req,cookieName(req.archive));
   const cookie=raw?.slice(prefix.length).match(/^([A-Za-z0-9_-]{3,16})\.([0-9a-f]{64})$/);
-  const a=cookie&&(req.archive?await storage.archive.read(cookie[1],fresh):await primaryAccount(cookie[1],fresh)),key=cookie&&hash(cookie[2]);
+  const a=cookie&&(req.archive?await storage.archive.read(cookie[1]):await primaryAccount(cookie[1])),key=cookie&&hash(cookie[2]);
   if(!a||!a.sessions.some(s=>s.hash===key&&s.until>Date.now()))throw fail(401,'Entre novamente para sincronizar.');
   return {a,key};
 }
@@ -86,7 +85,7 @@ module.exports=async function api(req,res,route,attempt=0){
   try{
     if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)throw fail(403,'Origem inválida.');
 
-    if(route==='session'&&req.method==='GET')return send(200,{...view((await current(req,cloud)).a),profile:req.archive?'archive':'main'});
+    if(route==='session'&&req.method==='GET')return send(200,{...view((await current(req)).a),profile:req.archive?'archive':'main'});
     if(req.method!=='POST')throw fail(405,'Método inválido.');
     const data=await body(req);req.body=data;
     if(data.profile&&!['main','archive'].includes(data.profile))throw fail(409,'Versão antiga do jogo. Atualize a página.');
@@ -108,7 +107,7 @@ module.exports=async function api(req,res,route,attempt=0){
       if(route==='register'){
         if(nick.toLowerCase()==='rick')throw fail(409,'Este nome é reservado.');
         if(cloud&&await storage.archive.read(nick))throw fail(409,'Nick já cadastrado.');
-        a=await primaryAccount(nick,attempt>0);
+        a=await primaryAccount(nick);
         if(a){
           if(!await replay(a))throw fail(409,'Nick já cadastrado.');
           recovery=newRecovery(a.salt);
@@ -130,7 +129,7 @@ module.exports=async function api(req,res,route,attempt=0){
         let unavailable;
         for(const archive of sources){
           let candidate;
-          try{candidate=archive?await storage.archive.read(nick,attempt>0):await primaryAccount(nick,attempt>0);}
+          try{candidate=archive?await storage.archive.read(nick):await primaryAccount(nick);}
           catch(error){if(error.status&&error.status<500)throw error;unavailable=error;continue;}
           if(await tryAccount(candidate)){a=candidate;req.archive=archive;break;}
         }
@@ -147,7 +146,7 @@ module.exports=async function api(req,res,route,attempt=0){
       }
       await issue(req,res,a,!!data.remember);return send(200,{...view(a),profile:req.archive?'archive':'main',recovery});
     }
-    const {a,key}=await current(req,attempt>0);
+    const {a,key}=await current(req);
     if(route==='prank-ticket'){const ticket=require('./pranks.cjs').issue(a,data);console.info('orbital-prank-issued',data.command);return send(200,{ok:true,ticket});}
     if(route==='prank-check'){const prank=require('./pranks.cjs').verify(a,data.ticket);console.info('orbital-prank-verified',prank.command);return send(200,{ok:true,prank});}
     if(route==='admin')return send(200,{ok:true,...adminAction(a,data)});

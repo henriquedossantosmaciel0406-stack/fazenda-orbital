@@ -31,6 +31,20 @@ async function verify(){
     try{if(await primary.read(name))valid++;else invalid++;}catch{invalid++;}
   }
   console.log('Perfis originais no Redis validados / pendentes:',valid,invalid);
+  // Confere se o provedor já liberou a leitura. Não exibe nomes ou dados.
+  const {paths}=require('../server/storage-state.json');
+  const {readObject}=require('../server/storage-gate.cjs');
+  let ready=0,blocked=0,other=0;
+  for(const path of paths){
+    try{
+      await readObject(path);
+      ready++;
+    }catch(error){
+      if(error.constructor.name==='BlobStoreSuspendedError'||error.status===403||/403|suspended|blocked|quota|limit exceeded/i.test(error.message))blocked++;
+      else other++;
+    }
+  }
+  console.log('Leitura de arquivos antigos. Disponíveis, suspensos, outros:',ready,blocked,other);
   const user={nick,pass:randomUUID(),profile:'main',remember:true};
   await call('session',undefined,401);
   const {recovery}=await call('register',user);

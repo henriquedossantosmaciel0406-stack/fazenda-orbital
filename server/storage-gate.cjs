@@ -1,7 +1,7 @@
 // O inventário do arquivo antigo nunca é entregue ao navegador.
 const {fail,hash}=require('./store.cjs');
 const build=require('./storage-state.json');
-const paused=()=>Object.assign(fail(503,'A Vercel bloqueou a leitura da versão mais recente desta conta. Seu progresso foi preservado. Tente entrar novamente mais tarde.'),{code:'CLOUD_PAUSED'});
+const paused=()=>Object.assign(fail(503,'A versão mais recente desta conta está temporariamente indisponível. Tente de novo mais tarde com o mesmo nick.'),{code:'CLOUD_PAUSED'});
 const pathFor=(archive,nick)=>(archive?'vega':'orbital')+'/v1/players/'+hash(nick.toLowerCase())+'.json';
 
 async function inventory(){
