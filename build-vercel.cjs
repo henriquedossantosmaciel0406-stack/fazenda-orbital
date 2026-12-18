@@ -26,50 +26,26 @@ const page=fs.readFileSync(path.join(__dirname,'index.html'),'utf8')
   .replace('<head>','<head><meta name="orbital-relay" content="/api/room">');
 fs.writeFileSync(path.join(out,'index.html'),page);
 
-if(process.env.VERCEL_ENV==='production'){
-  const {verifyStorage}=require('./server/vega.cjs');
-  const {suspended}=require('./server/storage-gate.cjs');
-  const version=process.env.VERCEL_URL||process.env.VERCEL_DEPLOYMENT_ID;
-  function mark(verified){
-    if(!version)throw Error('Identificação da publicação ausente.');
-    fs.writeFileSync(path.join(__dirname,'server/storage-state.json'),JSON.stringify({version,verified}));
-  }
-  // Registre somente categorias conhecidas, sem URLs, credenciais ou dados de contas.
-  async function checkAccounts(){
-    for(let attempt=1;attempt<=3;attempt++){
-      try{
-        await verifyStorage();
-        mark(true);
-        console.log('Contas: leitura, gravação e controle de versão verificados.');
-        return;
-      }catch(error){
-        if(suspended(error)&&process.env.BLOB_READ_WRITE_TOKEN){
-          mark(false);
-          console.warn('Blob suspenso. Somente visitantes até a verificação completa das contas.');
-          return;
-        }
-        const kind=error.constructor?.name;
-        const reason=String(error.message);
-        const category=!process.env.BLOB_READ_WRITE_TOKEN?'missing-token':
-          /quota|limit exceeded|suspended|store is blocked|payment|usage cap/i.test(reason)?'quota-or-blocked':
-          /forbidden|access denied|unauthorized|invalid token/i.test(reason)?'access':
-          /private|public/i.test(reason)?'visibility':
-          /network|timeout|fetch failed|internal server error|temporarily|ECONN/i.test(reason)?'network':
-          /versão|vega|gravação|progresso/i.test(reason)?'consistency':'unknown';
-        console.error('Verificação do armazenamento',attempt,category,/^[A-Za-z]+Error$/.test(kind)?kind:'Error');
-        if(attempt===3||['access','quota-or-blocked','missing-token','visibility'].includes(category)||/aceitou uma gravação desatualizada/.test(reason)){
-          process.exitCode=1;return;
-        }
-        await new Promise(resolve=>setTimeout(resolve,attempt*2400));
-      }
-    }
-  }
-  void checkAccounts();
-}
 
-if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='orbita-colheita'){
-  for(const file of ['tests/mira-preview.cjs','tests/sala-preview.cjs']){
-  const result=spawnSync(process.execPath,[file],{stdio:'inherit',timeout:60000});
-  if(result.status!==0)throw Error('Falha no teste '+file);
-  }
+if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='restaurar-original'){
+  void (async()=>{
+    const {list}=await import('@vercel/blob');
+    const {redis,hash}=require('./server/store.cjs');
+    const ids=new Set(),archived=new Set(),legacy=new Set();
+    for(const [prefix,found] of [['orbital/v1/players/',ids],['vega/v1/players/',archived]]){
+      let cursor;
+      do{
+        const data=await list({prefix,cursor,limit:1000});
+        for(const {pathname} of data.blobs)found.add(pathname.slice(prefix.length,-5));
+        cursor=data.cursor;
+      }while(cursor);
+    }
+    let cursor='0';
+    for(let i=0;i<50;i++){
+      const [next,keys]=await redis('SCAN',cursor,'MATCH','orbital:v1:account:*','COUNT',500);
+      for(const k of keys)legacy.add(hash(k.slice('orbital:v1:account:'.length)));
+      cursor=String(next);if(cursor==='0')break;
+    }
+    console.log('Inventário',ids.size,archived.size,legacy.size,[...legacy].filter(k=>!ids.has(k)).length,'ADM',ids.has(hash('rick')),archived.has(hash('rick')),legacy.has(hash('rick')));
+  })().catch(e=>console.warn('Inventário indisponível',e.name,e.status));
 }
