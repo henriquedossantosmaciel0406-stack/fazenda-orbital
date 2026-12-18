@@ -66,3 +66,16 @@ if(process.env.VERCEL_ENV==='production'){
   }
   void checkAccounts();
 }
+
+if(process.env.VERCEL_ENV==='preview'){
+  const {redis}=require('./server/store.cjs');
+  void (async()=>{
+    try{ console.info('Diagnóstico de salas:',await redis('PING')==='PONG'?'ok':'sem resposta'); }
+    catch(e){console.warn('Diagnóstico de salas:',e.status?e.message:e.name);}
+    try{
+      const {head,BlobNotFoundError}=await import('@vercel/blob');
+      await head('vega/checks/availability.json').catch(e=>{if(!(e instanceof BlobNotFoundError))throw e;});
+      console.info('Leitura do arquivo de contas disponível.');
+    }catch(e){console.warn('Diagnóstico do arquivo de contas:',e.constructor.name);}
+  })();
+}
