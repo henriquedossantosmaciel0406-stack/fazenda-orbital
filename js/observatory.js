@@ -78,7 +78,7 @@ export function showObservatory(back){
     document.querySelector('#modalBody .adm-result').textContent='Aplicando '+label+'…';
     try{
       let message=label;
-      if(!own&&room.mode==='guest'){
+      if(id.startsWith('freires')||(!own&&room.mode==='guest')){
         await requestRoomAdmin(action);
         message+=' · enviado à sala';
       }else{
@@ -140,7 +140,7 @@ export function showObservatory(back){
       const links=el('div','menu-list');
       links.append(command('Drones',openDronePanel),command('Técnicas',()=>openPrestige('techniques')));
       const shortcuts=el('div','rick-shortcuts');
-      for(const [title,art,tab] of [['Zoeiras · '+Object.keys(prankCatalog).length,'frog',4],['Climas · '+climates.length,'aurora',1]]){
+      for(const [title,art,tab] of [['Prisão Orbital','arrival',5],['Freires gulosão','carrots',2],['Zoeiras · '+Object.keys(prankCatalog).length,'frog',4],['Climas · '+climates.length,'aurora',1]]){
         const b=command(title,()=>body.querySelectorAll('.tabs .tab')[tab].click()),img=el('img');
         img.src=previews[art];img.alt='';b.prepend(img);shortcuts.append(b);
       }
@@ -151,6 +151,14 @@ export function showObservatory(back){
         const hours=el('div','adm-hours');
         for(const [id,title] of Object.entries({...time,clear:'Limpar céu'}))hours.append(command(title,()=>run(id,title)));
         box.append(hours);
+      }
+      if(index===2){
+        const raid=card('Freires gulosão',room.official?'Por 150 s, aproxime-se de uma planta comum madura de um vizinho e use G ou toque no aviso. A planta volta a 55%. Proteção de 18 s após cada roubo.':'Crie uma sala no servidor oficial e convide um amigo para liberar o evento.');
+        raid.classList.add('freires-card');
+        const go=command(room.freires?'Encerrar agora':'Abrir a temporada',()=>run(room.freires?'freires-stop':'freires',room.freires?'Evento encerrado':'Freires gulosão'));
+        go.disabled=busy||!room.official||(!room.freires&&!players.length);
+        const img=el('img');img.src=previews.carrots;img.alt='';raid.prepend(img);
+        raid.append(go);box.append(raid);
       }
       if(index===1)grid.classList.add('climate-gallery');
       for(const id of index===1?climates:events){

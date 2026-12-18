@@ -39,7 +39,7 @@ end
 local total=0
 for peer in pairs(members) do total=total+1 end
 if op=='host' or op=='join' then
-  if total>=6 then return {409,'Sala cheia (6 jogadores).'} end
+  if total>=7 then return {409,'Sala cheia (7 jogadores).'} end
   for _,m in pairs(members) do if m.nick==nick then return {409,'Esta conta já está na sala. Cada jogador precisa da própria conta.'} end end
   members[id]={proof=proof,nick=nick,seen=now,batch=0,count=0,compact=ARGV[11]=='1',rtc=ARGV[14]=='1'}
   persist();return {200,'ok',total+1}
@@ -53,9 +53,39 @@ if op=='resume' then
 end
 if op=='admin' then
   if nick~='rick' or me.nick~=nick then return {403,'Comando exclusivo de Rick.'} end
+  local command=cjson.decode(ARGV[9]).command
+  if command=='freires' or command=='freires-stop' then
+    if command=='freires' and total<2 then return {409,'Convide outro jogador para a sala.'} end
+    room.raidEnd=command=='freires' and now+150000 or 0
+    for peer,m in pairs(members) do
+      m.pending=nil;m.nextRaid=0;m.shield=0
+      post(peer,id,'@admin:'..cjson.encode({freires=room.raidEnd}))
+    end
+    persist();return {200,'ok',total}
+  end
   local recipient=ARGV[10]~='' and ARGV[10] or room.host
   if not members[recipient] then return {409,'Jogador saiu da sala.'} end
   post(recipient,id,'@admin:'..ARGV[9]);persist();return {200,'ok',total}
+end
+if op=='steal' or op=='confirm' then
+  if not room.raidEnd or now>=room.raidEnd then return {409,'O evento terminou.'} end
+  local a=cjson.decode(ARGV[9])
+  local target=members[a.peer]
+  if not target or a.peer==id then return {409,'Fazenda indisponível.'} end
+  if op=='steal' then
+    if (me.nextRaid or 0)>now then return {409,'Aguarde para colher outra vez.'} end
+    if (target.shield or 0)>now then return {409,'Esta fazenda está protegida por alguns segundos.'} end
+    me.nextRaid=now+5000
+    me.pending={peer=a.peer,plant=a.plant,crop=a.crop,expires=now+12000}
+    post(a.peer,id,'@admin:'..cjson.encode({steal=id,plant=a.plant,crop=a.crop}))
+  else
+    local p=target.pending
+    if not p or p.peer~=id or p.plant~=a.plant or now>p.expires or p.crop~=a.crop then return {409,'Tentativa expirada.'} end
+    if (me.shield or 0)>now then return {409,'Fazenda protegida.'} end
+    target.pending=nil;me.shield=now+18000;target.nextRaid=now+12000
+    post(a.peer,id,'@admin:'..cjson.encode({loot=p.crop,plant=p.plant}))
+  end
+  persist();return {200,'ok',total}
 end
 if op=='leave' then
   if id==room.host then erase() else members[id]=nil;redis.call('DEL',inbox(id));post(room.host,id,'@gone');persist() end
@@ -102,7 +132,7 @@ local peers={}
 if me.rtc then
   for peer,m in pairs(members) do table.insert(peers,{peer,m.rtc and 1 or 0,peer==room.host and 1 or 0,m.nick=='rick' and 1 or 0}) end
 end
-return {200,'ok',total,rows,poses,peers}
+return {200,'ok',total,rows,poses,peers,math.max(0,(room.raidEnd or 0)-now)}
 `;
 const identity=/^[0-9a-f-]{36}$/;
 module.exports=async function handle(req,res){
@@ -111,22 +141,22 @@ module.exports=async function handle(req,res){
     if(req.method!=='POST')throw fail(405,'Use POST.');
     if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)throw fail(403,'Origem inválida.');
     const d=await accounts.body(req), {op,code}=d;
-    if(!['host','join','poll','leave','admin','resume'].includes(op)||typeof code!=='string'||!/^[A-Z0-9]{6}$/.test(code))throw fail(400,'Código ou operação inválidos.');
+    if(!['host','join','poll','leave','admin','resume','steal','confirm'].includes(op)||typeof code!=='string'||!/^[A-Z0-9]{6}$/.test(code))throw fail(400,'Código ou operação inválidos.');
     const admission=op==='host'||op==='join';
     let id=d.id,token=d.token,nick='',packets=[],action=null,newToken=null;
     if(admission){
-      const {a}=await accounts.current(req);nick=a.nick.toLowerCase();
+      const {a}=await accounts.current(req);nick=a.nick.toLowerCase().replace(/^~rick$/,'rick');
       id=randomUUID();token=randomBytes(32).toString('hex');
     }else{
       if(!identity.test(id)||typeof token!=='string'||!/^([a-f0-9]{64})$/.test(token))throw fail(401,'Sessão da sala inválida.');
       if(op==='resume'){
         if(!['host','join'].includes(d.role))throw fail(400,'Tipo de reconexão inválido.');
-        const {a}=await accounts.current(req);nick=a.nick.toLowerCase();newToken=randomBytes(32).toString('hex');
+        const {a}=await accounts.current(req);nick=a.nick.toLowerCase().replace(/^~rick$/,'rick');newToken=randomBytes(32).toString('hex');
       }
       if(op==='admin'){
         const {a}=await accounts.current(req);
         if(d.player){
-          if(a.nick.toLowerCase()!=='rick')throw fail(403,'Apenas Rick pode ajudar outra fazenda.');
+          if(!['rick','~rick'].includes(a.nick.toLowerCase()))throw fail(403,'Apenas Rick pode ajudar outra fazenda.');
           if(!identity.test(d.player))throw fail(400,'Jogador inválido.');
           if(require('./pranks.cjs').allowed.has(d.command)&&typeof d.ticket==='string'&&/^[a-f0-9-]{36}$/.test(d.castId||'')){
             const grant=require('./pranks.cjs').inspect(d.ticket);
@@ -136,7 +166,11 @@ module.exports=async function handle(req,res){
           else if(['irrigate','cure'].includes(d.command))action={assist:d.command};
           else throw fail(400,'Comando desconhecido.');
         }else action=accounts.adminAction(a,d,true);
-        nick=a.nick.toLowerCase();
+        nick=a.nick.toLowerCase().replace(/^~rick$/,'rick');
+      }
+      if(op==='steal'||op==='confirm'){
+        if(!identity.test(d.peer)||!identity.test(d.plant)||!/^\w{1,40}$/.test(d.crop))throw fail(400,'Colheita inválida.');
+        action={peer:d.peer,plant:d.plant,crop:d.crop};
       }
       if(op==='poll'){
         if(!Number.isSafeInteger(d.seq)||d.seq<1||!Number.isSafeInteger(d.after)||d.after<0||!Array.isArray(d.packets)||d.packets.length>48)throw fail(400,'Lote da sala inválido.');
@@ -155,16 +189,16 @@ module.exports=async function handle(req,res){
         });
       }
     }
-    const known=Object.fromEntries(Object.entries(d.known||{}).filter(([peer,v])=>identity.test(peer)&&Number.isSafeInteger(v)).slice(0,6));
+    const known=Object.fromEntries(Object.entries(d.known||{}).filter(([peer,v])=>identity.test(peer)&&Number.isSafeInteger(v)).slice(0,7));
     const result=await redis('EVAL',roomScript,1,'orbital:v1:{room-'+code+'}',op,id,hash(token),nick,Date.now(),d.seq||0,d.after||0,JSON.stringify(packets),op==='resume'?hash(newToken):JSON.stringify(action),op==='resume'?d.role:op==='admin'&&d.player||'',d.compact?'1':'0',JSON.stringify(known),d.idle===true&&packets.length===0?'1':'0',d.rtc===true?'1':'0');
-    const [status,message,size,rows,positions,members]=result;
+    const [status,message,size,rows,positions,members,raidLeft]=result;
     if(status!==200)throw fail(status,message);
     if(admission)return send(200,{ok:true,id,token,size,readOnlyPoll:true});
     if(op==='resume')return send(200,{ok:true,id,token:newToken,size,readOnlyPoll:true,resumed:true,seq:rows,after:positions});
-    if(op==='admin')return send(200,{ok:true});
+    if(['steal','confirm','admin'].includes(op))return send(200,{ok:true});
     const events=(rows||[]).map(([cursor,fields])=>({cursor:Number(cursor.split('-')[0]),from:fields[1]||null,...(fields[3].startsWith('@ice:')?{ice:JSON.parse(fields[3].slice(5))}:fields[3]==='@gone'?{gone:true}:fields[3].startsWith('@admin:')?{admin:JSON.parse(fields[3].slice(7))}:{msg:JSON.parse(fields[3])})}));
     const poses=(positions||[]).map(([id,version,from,wire])=>({id,version,from:from||null,msg:JSON.parse(wire)}));
     const peers=(members||[]).map(([id,rtc,host,admin])=>({id,rtc:!!rtc,host:!!host,admin:!!admin}));
-    send(200,{ok:true,size,events,poses,peers});
+    send(200,{ok:true,size,events,poses,peers,raidLeft});
   }catch(e){send(e.status||503,{ok:false,error:e.status?e.message:'Servidor de salas temporariamente indisponível.'});}
 };

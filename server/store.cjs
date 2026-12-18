@@ -6,7 +6,7 @@ const fail=(status,message)=>Object.assign(new Error(message),{status});
 const busy=()=>Object.assign(fail(503,'A conta mudou durante a operação. Tente novamente.'),{retryable:true});
 const folder=()=>process.env.DATA_DIR||path.join(__dirname,'../dados');
 const file=nick=>path.join(folder(),hash(nick.toLowerCase())+'.json');
-const accountKey=nick=>'orbital:v1:account:'+nick.toLowerCase();
+const accountKey=nick=>nick.startsWith('~')?'orbital:mira:v1:'+hash(nick.toLowerCase()):'orbital:v1:account:'+nick.toLowerCase();
 const remote=!!process.env.VERCEL || !!process.env.UPSTASH_REDIS_REST_URL || !!process.env.KV_REST_API_URL;
 function localRead(nick){
   try{return JSON.parse(fs.readFileSync(file(nick),'utf8'));}catch(e){if(e.code==='ENOENT')return null;throw e;}

@@ -1,3 +1,5 @@
+import {freires} from './freires.js';
+let raid;
 import {startPrank,tickPrank,endPrank,prankNames} from './farm-pranks.js';
 import {offerPrison,cancelPrison} from './orbital-prison.js';
 import {visiting,hosted,archiveProfile,api} from './cloud.js';
@@ -23,7 +25,7 @@ import { showToast, openModal, closeModal, el, row, setNetChip } from './ui.js';
 import { play } from './audio.js';
 import { applyPest, applyWorldCommand, restoreEventVisuals } from './events.js';
 
-const PREFIX = 'fazorb-v2-', MAX_REMOTE = 5;
+const PREFIX = 'fazorb-v2-', MAX_REMOTE = 6;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 // Deslocamento das fazendas dos outros jogadores (a cidade e a estrada ficam compartilhadas)
 const SLOT_OFFSET = [{ x: 245, z: 0 }, { x: 0, z: 345 }, { x: 245, z: 345 }, { x: -245, z: 0 }, { x: -245, z: 345 }];
@@ -281,7 +283,7 @@ function makeSnapshot() {
     if (!q.available) continue;
     if(q.crop&&!q.plantId)q.plantId=crypto.randomUUID();
     const growT = q.crop ? CONFIG.crops[q.crop].growTime : 1;
-    p.push([q.id, q.crop || 0, q.crop ? +Math.min(1, q.progress / growT).toFixed(2) : 0, q.mutation || 0, q.sick ? 1 : 0, q.x, q.z, q.kind === 'tower' ? 1 : q.kind === 'island' ? 2 : 0, q.crop ? q.plantId || null : null]);
+    p.push([q.id, q.crop || 0, q.crop ? Math.min(100,Math.floor(q.progress*100/growT))/100 : 0, q.mutation || 0, q.sick ? 1 : 0, q.x, q.z, q.kind === 'tower' ? 1 : q.kind === 'island' ? 2 : 0, q.crop ? q.plantId || null : null]);
   }
   const t = state.trees.map(x => [x.type, x.x, x.z, +Math.min(1, x.progress / CONFIG.trees[x.type].growTime).toFixed(2), x.fruits]);
   const s = state.structures.map(x => [x.type, x.x, x.z, x.level]);
@@ -318,7 +320,7 @@ function handle(fromId, m) {
   if(m.t==='pos'&&N.tr?.directPoses&&fromId&&N.mode==='guest'&&(fromId!==m.id||!N.remotes.has(m.id)))return;
   if (m.t === 'hi' && (typeof m.nick !== 'string' || m.nick.length > 32)) return;
   if (m.t === 'farm' && !validSnapshot(m.s)) return;
-  if (m.t === 'full') { N.admission?.reject(new Error('Sala cheia (6 jogadores).')); showToast('Sala cheia (máximo de 6 jogadores)', 'bad'); leave(true); return; }
+  if (m.t === 'full') { N.admission?.reject(new Error('Sala cheia (7 jogadores).')); showToast('Sala cheia (máximo de 7 jogadores)', 'bad'); leave(true); return; }
   if (m.t === 'sync') {
     if (N.mode==='guest' && m.id===N.hostId && Number.isFinite(m.time) &&
         (!m.ev || (CONFIG.events[m.ev.id]?.kind==='climate' && Number.isFinite(m.ev.left))) &&
@@ -358,7 +360,7 @@ function handle(fromId, m) {
   const r = N.remotes.get(m.id) || (m.t === 'farm' || m.t === 'pos' ? addRemote(m.id, null) : null);
   if (!r) return;
   if(m.t==='dragonfire'){
-    if(r.nick?.toLowerCase()==='rick'&&Number.isFinite(m.x)&&Number.isFinite(m.z)){
+    if(['rick','~rick'].includes(r.nick?.toLowerCase())&&Number.isFinite(m.x)&&Number.isFinite(m.z)){
       const target=m.farm===N.myId?null:m.farm?N.remotes.get(m.farm):r;
       if(m.farm&&m.farm!==N.myId&&!target)return;
       const off=target?SLOT_OFFSET[target.slot]:{x:0,z:0};
@@ -376,6 +378,7 @@ function handle(fromId, m) {
       if(m.poseSeq<=(r.lastPoseSeq||0))return;
       r.lastPoseSeq=m.poseSeq;
     }
+    r.farmId=m.farm;
     const owner = m.farm ? N.remotes.get(m.farm) : null;
     const off = owner ? SLOT_OFFSET[owner.slot] : null;
     const level=Number.isInteger(m.can)&&m.can>=1&&m.can<=CANS.length?m.can:0;
@@ -518,7 +521,10 @@ function sendFarm() {
 function setupTransportHandlers() {
   return {
     onPeer() {},
+    onRaid(ms){raid.sync(ms);},
     onAdmin(action){
+      if('freires' in action)return;
+      if(action.steal||action.loot){void raid.receive(action);return;}
       if(action.prankTicket){void acceptPrank(action.prankTicket,action.from,action.castId);return;}
       if(action.prank)return; // somente bilhetes verificados
       if(action.assist==='irrigate'||action.assist==='cure'){
@@ -592,6 +598,7 @@ export async function joinRoom(code,resume=null) {
 }
 
 export function leave(silent) {
+  raid?.sync(0);
   if (N.mode === 'solo') return;
   if(!silent)forgetRoom();else rememberRoom();
   endPrank();cancelPrison();usedTickets.clear();
@@ -682,7 +689,7 @@ export async function requestRoomAdmin(action){
   return N.tr.admin(action);
 }
 
-export const netInfo = () => ({ mode: N.mode, code: N.code, players: N.remotes.size + (N.mode === 'solo' ? 0 : 1), remotes: [...N.remotes.values()] });
+export const netInfo = () => ({ official:!!N.tr?.raid,freires:raid?.active(),mode: N.mode, code: N.code, players: N.remotes.size + (N.mode === 'solo' ? 0 : 1), remotes: [...N.remotes.values()] });
 
 function refreshChip() {
   if (N.mode === 'solo' || N.mode === 'joining') { setNetChip(''); return; }
@@ -798,6 +805,7 @@ export function previewPrank(kind){
 export function initNet(sceneRef, cameraRef, getNick, worldRef) {
   scene = sceneRef; camera = cameraRef; nickOf = getNick;
   world = worldRef;
+  raid=freires(N,camera,SLOT_OFFSET,sendFarm);
   const zoneAt=world.zoneAt;
   world.zoneAt=(x,z)=>{
     for(const r of N.remotes.values()){
@@ -848,7 +856,7 @@ export function initNet(sceneRef, cameraRef, getNick, worldRef) {
 
 const tmpDir = new THREE.Vector3(), predicted = new THREE.Vector3();
 export function updateNet(dt) {
-  tickPrank();
+  tickPrank();raid.tick();
   if (N.mode !== 'host' && N.mode !== 'guest') return;
   N.clock += dt;
   const play_ = state.mode === 'play';

@@ -36,7 +36,7 @@ test('Na suspensão, nenhuma rota de conta nem entrada de sala lê o perfil',asy
   t.mock.method(control,'requireReady',async()=>{throw control.paused()});
   for(const route of ['session','login','save','register','recover','logout','admin','prank-ticket','prank-check']){
     let status,header,payload;
-    await api({headers:{},method:route==='session'?'GET':'POST'},{
+    await api({headers:{'content-type':'application/json'},body:{},method:route==='session'?'GET':'POST'},{
       setHeader(name,value){if(name==='X-Orbital-Cloud')header=value;},
       writeHead(n){status=n;return this;},end(body){payload=JSON.parse(body);}
     },route);

@@ -77,6 +77,7 @@ export async function connectHttpRoom(op,code,handlers,resume=null){
       pending=null;failures=0;retrying=false;alone=reply.size===1;
       const peers=reply.peers||[];
       motion.members(peers);
+      handlers.onRaid?.(reply.raidLeft||0);
       const nextMembership=peers.map(p=>p.id).sort().join(',');
       if(op==='host'&&membership&&membership!==nextMembership)motion.wake();
       membership=nextMembership;
@@ -94,6 +95,7 @@ export async function connectHttpRoom(op,code,handlers,resume=null){
       const urgent=queue.some(p=>p.msg.t!=='sync'&&p.msg.t!=='pos');
       let idleDelay=performance.now()<movingUntil?180:700;
       if(alone)idleDelay=4500;
+      else if(reply.raidLeft>0)idleDelay=850;
       else if(motion.roomReady())idleDelay=op==='host'?4000:16000;
       delay=reply.events.length>=64||urgent?12:idleDelay;
       if(!alone&&queue.some(p=>p.msg.t==='pos'))delay=Math.min(delay,Math.max(0,lastPoll+180-performance.now()));
@@ -111,5 +113,8 @@ export async function connectHttpRoom(op,code,handlers,resume=null){
     }finally{inFlight=false;if(active)schedule(wakePending&&!retrying?0:(delay??235));wakePending=false;}
   }
   addEventListener('pagehide',stop);schedule(10);
-  return {id,close,suspend:stop,resumed:!!admission.resumed,resumeInfo:()=>({id,token}),admin:async action=>{const result=await request({op:'admin',id,token,...action});motion.wake(action.player);wakePoll();return result;},directPoses:true,sendHost:msg=>enqueue({msg}),sendTo:(to,msg)=>enqueue({to,msg}),broadcast:(msg,except)=>enqueue({except,msg})};
+  async function raid(op,peer,plant,crop){
+    await request({op,id,token,peer,plant,crop});motion.wake(peer);wakePoll();
+  }
+  return {id,raid,close,suspend:stop,resumed:!!admission.resumed,resumeInfo:()=>({id,token}),admin:async action=>{const result=await request({op:'admin',id,token,...action});motion.wake(action.player);wakePoll();return result;},directPoses:true,sendHost:msg=>enqueue({msg}),sendTo:(to,msg)=>enqueue({to,msg}),broadcast:(msg,except)=>enqueue({except,msg})};
 }

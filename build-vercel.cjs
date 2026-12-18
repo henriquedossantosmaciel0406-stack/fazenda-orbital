@@ -67,25 +67,7 @@ if(process.env.VERCEL_ENV==='production'){
   void checkAccounts();
 }
 
-if(process.env.VERCEL_ENV==='preview'){
-  void (async()=>{
-    const blob=await import('@vercel/blob');
-    const diagnose=async(label,fn)=>{
-      try{await fn();console.info(label,'ok');}
-      catch(e){
-        const detail=String(e.message).match(/blocked|suspended|quota|limit|forbidden|access denied|not found|unauthorized|private|public|\b[45]\d\d\b/ig);
-        console.warn(label,e.constructor.name,detail?.join(' ')||'other');
-      }
-    };
-    await diagnose('sala',()=>require('./server/store.cjs').redis('PING'));
-    await diagnose('arquivo',async()=>{await blob.list({prefix:'orbital/v1/players/',limit:1})});
-    await diagnose('leitura',async()=>{
-      const sample=await blob.list({prefix:'orbital/v1/players/',limit:1});
-      if(sample.blobs.length){
-        const r=await blob.get(sample.blobs[0].pathname,{access:'private',useCache:false});
-        if(!r?.stream)throw Error('not found');await r.stream.cancel();
-      }else console.info('Arquivo sem registros.');
-    });
-    await diagnose('persistencia',()=>require('./server/vega.cjs').verifyStorage());
-  })();
+if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='orbita-colheita'){
+  const result=spawnSync(process.execPath,['tests/sala-preview.cjs'],{stdio:'inherit',timeout:60000});
+  if(result.status!==0)throw Error('Teste de sala falhou.');
 }
