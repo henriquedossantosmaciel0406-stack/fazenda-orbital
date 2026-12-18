@@ -36,11 +36,12 @@ if(['production','preview'].includes(process.env.VERCEL_ENV)){
     fs.writeFileSync(path.join(__dirname,'server/storage-state.json'),JSON.stringify({version,paths}));
     console.log('Servidor original conectado. Arquivos protegidos:',paths.length);
     if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='restaurar-original'){
+      await require('./server/transfer.cjs')(paths,out);
       for(const file of ['tests/original-preview.cjs','tests/sala-preview.cjs']){
         const result=spawnSync(process.execPath,[file],{stdio:'inherit',timeout:60000});
         if(result.status!==0)throw Error('Falha em prévia');
       }
     }
   }
-  prepare().catch(error=>{console.error('Publicação interrompida na verificação das contas.',error.name,error.status);process.exitCode=1;});
+  prepare().catch(error=>{console.error('Publicação interrompida na verificação das contas.',error.name,error.status,String(error.message).match(/^(Chave de migração ausente|Cloudflare HTTP \d+|Reserva|Formato|Arquivo não confirmado|Divergência de registro|fetch failed)/)?.[0]);process.exitCode=1;});
 }
