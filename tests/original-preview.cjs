@@ -45,11 +45,13 @@ async function verify(){
     }
   }
   console.log('Leitura de arquivos antigos. Disponíveis, suspensos, outros:',ready,blocked,other);
+  process.env.ORBITAL_TEST_D1='1';
+  const cf=require('../server/cf.cjs');
   const user={nick,pass:randomUUID(),profile:'main',remember:true};
   await call('session',undefined,401);
   const {recovery}=await call('register',user);
   try{
-    await redis('EXPIRE',key,300);
+    console.log('Teste sintético D1 iniciado',key.slice(-64));
     const save={nick,profile:'main',revision:0,opId:randomUUID(),save:{level:9,plots:[],adoptedPets:['panda']}};
     await call('save',save);await call('save',save);
     await call('save',{...save,opId:randomUUID()},409);
@@ -65,9 +67,9 @@ async function verify(){
     await call('save',{...next,opId:randomUUID()},409);
     await call('logout',{});
     assert.equal((await call('login',newer)).save.level,10);
-    assert.deepEqual(JSON.parse(await redis('HGET',key,'previousSave')),{revision:1,save:save.save});
+    assert.deepEqual(JSON.parse((await cf.call({op:'read',id:key})).previous),{revision:1,save:save.save});
     console.log('Cópia anterior preservada após conflito e nova sessão OK');
     console.log('Original: cadastro, sessão, versões, recuperação e novo login OK');
-  }finally{await redis('DEL',key);}
+  }finally{delete process.env.ORBITAL_TEST_D1;}
 }
 if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='restaurar-original')verify().catch(e=>{console.error('Teste de perfil:',e.message);process.exitCode=1;});

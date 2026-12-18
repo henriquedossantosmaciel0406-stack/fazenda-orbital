@@ -1,7 +1,9 @@
 // As contas originais continuam com os mesmos nomes, cookies e revisões.
 // O Blob e o Redis v1 são fontes somente de leitura. Após a primeira escrita
-// autenticada, a versão corrente é a do Redis v2, com gravação condicional.
+// autenticada, a versão corrente é a do D1, com gravação condicional.
 const store=require('./store.cjs');
+const cf=require('./cf.cjs');
+const live=()=>process.env.VERCEL_ENV==='production'||process.env.ORBITAL_TEST_D1==='1';
 const gate=require('./storage-gate.cjs');
 const keyFor=(archive,nick)=>'orbital:v2:'+(archive?'archive:':'account:')+store.hash(nick.toLowerCase());
 function checked(record,nick){
@@ -14,8 +16,14 @@ function checked(record,nick){
 function accountsAt(archive){
   return {
     async read(nick){
-      const current=await store.read(nick,keyFor(archive,nick));
+      const id=keyFor(archive,nick);
+      const row=live()?await cf.call({op:'read',id}):null;
+      if(row?.active)return checked(JSON.parse(row.record),nick);
+      // Enquanto a transferência estiver em preparo, confira se houve
+      // alteração no servidor antigo depois do inventário.
+      const current=await store.read(nick,id);
       if(current)return checked(current,nick);
+      if(row)return checked(JSON.parse(row.record),nick);
       const path=gate.pathFor(archive,nick);
       let listed;
       try{listed=await gate.contains(path);}catch{throw gate.paused();}
@@ -34,7 +42,7 @@ function accountsAt(archive){
       const copy={...source};delete copy.stamp;
       return copy;
     },
-    write(account,_key,previous){return store.write(account,keyFor(archive,account.nick),previous);}
+    write(account,_key,previous){return (live()?cf:store).write(account,keyFor(archive,account.nick),previous);}
   };
 }
 module.exports={primary:accountsAt(false),archive:accountsAt(true),keyFor};
