@@ -1,9 +1,9 @@
 // A single random synthetic account on the preview deployment, no customer keys.
 const assert=require('node:assert/strict');
 const {randomUUID,randomBytes}=require('node:crypto');
-const {redis,hash}=require('../server/store.cjs');
+const {redis}=require('../server/store.cjs');
 const api=require('../server/accounts.cjs');
-const nick='qa'+randomBytes(7).toString('hex'),key='orbital:mira:v1:'+hash('~'+nick);
+const nick='qa'+randomBytes(7).toString('hex'),key=require('../server/vega.cjs').keyFor(false,nick);
 let cookie='';
 async function call(route,body,expected=200){
   let status,data;
@@ -16,11 +16,27 @@ async function call(route,body,expected=200){
 }
 async function verify(){
   if(process.env.VERCEL_ENV!=='preview')throw Error('Apenas em prévia.');
-  const user={nick,pass:randomUUID(),profile:'mira',remember:true};
+  // Valida apenas a estrutura das fontes acessíveis. Nenhum login real.
+  const {primary}=require('../server/vega.cjs');
+  const {contains,pathFor}=require('../server/storage-gate.cjs');
+  const prefix='orbital:v1:account:',found=new Set();
+  let cursor='0',valid=0,invalid=0;
+  do{
+    const [next,keys]=await redis('SCAN',cursor,'MATCH',prefix+'*','COUNT',500);
+    for(const k of keys)found.add(k.slice(prefix.length));
+    cursor=String(next);
+  }while(cursor!=='0'&&found.size<500);
+  for(const name of found){
+    if(await contains(pathFor(false,name)))continue;
+    try{if(await primary.read(name))valid++;else invalid++;}catch{invalid++;}
+  }
+  console.log('Perfis originais no Redis validados / pendentes:',valid,invalid);
+  const user={nick,pass:randomUUID(),profile:'main',remember:true};
+  await call('session',undefined,401);
   const {recovery}=await call('register',user);
   try{
     await redis('EXPIRE',key,300);
-    const save={nick:'~'+nick,profile:'mira',revision:0,opId:randomUUID(),save:{level:9,plots:[],adoptedPets:['panda']}};
+    const save={nick,profile:'main',revision:0,opId:randomUUID(),save:{level:9,plots:[],adoptedPets:['panda']}};
     await call('save',save);await call('save',save);
     await call('save',{...save,opId:randomUUID()},409);
     assert.equal((await call('session')).revision,1);
@@ -30,7 +46,7 @@ async function verify(){
     await call('recover',newer);
     await call('login',user,401);
     assert.equal((await call('login',newer)).save.adoptedPets[0],'panda');
-    console.log('Mira: cadastro, sessão, versões, recuperação e novo login OK');
+    console.log('Original: cadastro, sessão, versões, recuperação e novo login OK');
   }finally{await redis('DEL',key);}
 }
-if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='orbita-colheita')verify().catch(e=>{console.error('Teste de perfil:',e.message);process.exitCode=1;});
+if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='restaurar-original')verify().catch(e=>{console.error('Teste de perfil:',e.message);process.exitCode=1;});

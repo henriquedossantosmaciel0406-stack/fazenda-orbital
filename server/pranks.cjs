@@ -7,9 +7,9 @@ function sign(payload){
   return createHmac('sha256',secret).update('orbital-prank-v1:'+payload).digest('base64url');
 }
 function issue(a,d){
-  if(!['rick','~rick'].includes(a.nick.toLowerCase()))throw fail(403,'Comando exclusivo de Rick.');
+  if(a.nick.toLowerCase()!=='rick')throw fail(403,'Comando exclusivo de Rick.');
   const fire=d.command==='dragonfire';
-  if((!fire&&!allowed.has(d.command))||!/^[A-Z0-9]{6}$/.test(d.room)||!/^[-\w]{1,80}$/.test(d.peer||'')||!/^~?[-\w]{3,16}$/.test(d.nick||''))throw fail(400,'Destino inválido.');
+  if((!fire&&!allowed.has(d.command))||!/^[A-Z0-9]{6}$/.test(d.room)||!/^[-\w]{1,80}$/.test(d.peer||'')||!/^[-\w]{3,16}$/.test(d.nick||''))throw fail(400,'Destino inválido.');
   if(fire&&(!Array.isArray(d.plots)||d.plots.length<1||d.plots.length>32||!d.plots.every(p=>Array.isArray(p)&&p.length===3&&typeof p[0]==='string'&&p[0].length<=80&&typeof p[1]==='string'&&p[1].length<=40&&/^[a-f0-9-]{36}$/.test(p[2]))))throw fail(400,'Cultivos inválidos.');
   const payload=Buffer.from(JSON.stringify({room:d.room,peer:d.peer,nick:d.nick.toLowerCase(),command:d.command,id:randomUUID(),expires:Date.now()+30000,...(d.command==='dragonfire'?{plots:d.plots}:{})})).toString('base64url');
   return payload+'.'+sign(payload);

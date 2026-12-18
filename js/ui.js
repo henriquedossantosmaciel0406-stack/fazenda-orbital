@@ -612,28 +612,9 @@ export async function showLogin() {
     $('authLocation').textContent=hosted?'Sua conta leva a fazenda de um aparelho para outro.':'Modo local. Contas e progresso ficam neste navegador.';
     $('tabRecover').hidden=!hosted;
     box.classList.remove('hidden');$('menu').classList.add('hidden');
-    $('authNick').value=lastNick().replace(/^~/,'');$('authPass').value='';
-    const realms=el('div','realm-choice'),orbit=el('button',null,'Original'),mira=el('button',null,'Mira');
-    const invite=el('label',null,'Convite do administrador'),field=el('input');
-    field.type='password';field.autocomplete='off';field.placeholder='Código de ativação';invite.append(field);
-    let separate=false;
-    const toggleInvite=()=>invite.classList.toggle('hidden',!(separate&&mode==='register'&&$('authNick').value.trim().toLowerCase()==='rick'));
-    function selectRealm(other){
-      if(busy)return;
-      separate=other;
-      mira.setAttribute('aria-pressed',String(other));orbit.setAttribute('aria-pressed',String(!other));
-      msg.textContent='';$('authPass').value=$('authPass2').value=field.value=$('recoverKey').value='';
-      $('authLocation').textContent=other?(cloudPaused?'Original em pausa. ':'')+'Mira salva uma nova fazenda online. Use outra senha. Os perfis são separados.':cloudPaused?'Original em pausa. Você pode tentar entrar de novo ou criar uma fazenda separada em Mira.':'Conta original · Seu progresso acompanha você.';
-      toggleInvite();
-    }
-    if(hosted){
-      orbit.type=mira.type='button';orbit.onclick=()=>selectRealm(false);mira.onclick=()=>selectRealm(true);
-      realms.append(orbit,mira);box.querySelector('.auth-tabs').before(realms,$('authLocation'));
-      $('authPass2Row').after(invite);$('authNick').addEventListener('input',toggleInvite);
-      selectRealm(cloudPaused||lastNick().startsWith('~'));
-    }
+    $('authNick').value=lastNick().startsWith('~')?'':lastNick();$('authPass').value='';
     const setMode=m=>{if(busy)return;
-      mode=m;toggleInvite();msg.textContent='';
+      mode=m;msg.textContent='';
       for(const [id,value] of [['tabLogin','login'],['tabRegister','register'],['tabRecover','recover']])$(id).classList.toggle('active',m===value);
       $('authPass2Row').classList.toggle('hidden',m==='login');
       $('recoverRow').classList.toggle('hidden',m!=='recover');
@@ -642,10 +623,7 @@ export async function showLogin() {
       $('authSubmit').textContent=m==='login'?'Entrar':m==='recover'?'Redefinir senha':'Criar conta e jogar';
     };
     $('tabLogin').onclick=()=>setMode('login');$('tabRegister').onclick=()=>setMode('register');$('tabRecover').onclick=()=>setMode('recover');setMode('login');
-    function maintenance(){
-      cloudPaused=true;
-      $('authLocation').textContent='Original em pausa. O perfil Mira salva uma fazenda separada online.';
-    }
+    if(cloudPaused)$('authLocation').textContent='A última conta está aguardando a liberação do armazenamento. Tente entrar de novo mais tarde.';
     form.onsubmit=async e=>{
       e.preventDefault();if(busy)return;
       const nick=$('authNick').value.trim(),pass=$('authPass').value;
@@ -654,9 +632,8 @@ export async function showLogin() {
       try{
         let r;
         if(hosted){
-          const data={nick,pass,remember:remember(),code:$('recoverKey').value,profile:separate?'mira':'main'};
-          if(separate&&mode==='register'&&nick.toLowerCase()==='rick')data.invite=field.value;
-          const local=!separate&&Object.hasOwn(JSON.parse(localStorage.getItem('fazenda-accounts-v1')||'{}'),nick.toLowerCase());
+          const data={nick,pass,remember:remember(),code:$('recoverKey').value};
+          const local=Object.hasOwn(JSON.parse(localStorage.getItem('fazenda-accounts-v1')||'{}'),nick.toLowerCase());
           const migrating=local&&(mode==='register'||mode==='login')&&(await login(nick,pass)).ok;
           if(mode==='register'&&local&&!migrating){msg.textContent='Para importar esta fazenda, use a senha da conta local.';return;}
           const initialSave=migrating?JSON.parse(localStorage.getItem(saveKeyFor(nick,false))||'null'):null;
@@ -666,8 +643,8 @@ export async function showLogin() {
             const created=await api('register',{...data,initialSave});if(created.ok)r={...created,imported:true};else if(created.status!==409)r=created;
           }
         }else r=mode==='register'?await register(nick,pass):await login(nick,pass);
-        if(!r.ok){if(r.code==='CLOUD_PAUSED')maintenance();msg.textContent=r.code==='CLOUD_PAUSED'?'Escolha Mira para jogar em uma fazenda separada.':r.error;play('error');return;}
-        field.value='';$('authPass').value=$('authPass2').value='';
+        if(!r.ok){msg.textContent=r.error;play('error');return;}
+        $('authPass').value=$('authPass2').value='';
         if(!hosted)setRemember(r.nick,remember());
         box.classList.add('hidden');resolve(hosted?enter(r):r);
       }catch{msg.textContent='Falha ao abrir a conta. Tente novamente.';}

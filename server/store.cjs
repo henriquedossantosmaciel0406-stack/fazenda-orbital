@@ -6,7 +6,7 @@ const fail=(status,message)=>Object.assign(new Error(message),{status});
 const busy=()=>Object.assign(fail(503,'A conta mudou durante a operação. Tente novamente.'),{retryable:true});
 const folder=()=>process.env.DATA_DIR||path.join(__dirname,'../dados');
 const file=nick=>path.join(folder(),hash(nick.toLowerCase())+'.json');
-const accountKey=nick=>nick.startsWith('~')?'orbital:mira:v1:'+hash(nick.toLowerCase()):'orbital:v1:account:'+nick.toLowerCase();
+const accountKey=nick=>'orbital:v1:account:'+nick.toLowerCase();
 const remote=!!process.env.VERCEL || !!process.env.UPSTASH_REDIS_REST_URL || !!process.env.KV_REST_API_URL;
 function localRead(nick){
   try{return JSON.parse(fs.readFileSync(file(nick),'utf8'));}catch(e){if(e.code==='ENOENT')return null;throw e;}
@@ -25,20 +25,21 @@ async function redis(...command){
   if(data.error||!('result' in data))throw fail(503,'O banco não conseguiu processar a operação.');
   return data.result;
 }
-async function read(nick){
+async function read(nick,key=accountKey(nick)){
   if(!remote)return localRead(nick);
-  const raw=await redis('HGET',accountKey(nick),'data');return raw?JSON.parse(raw):null;
+  const raw=await redis('HGET',key,'data');return raw?JSON.parse(raw):null;
 }
 // O carimbo muda também quando outra instância altera uma sessão ou a senha.
 const commitScript=`
 local found=redis.call('HGET',KEYS[1],'stamp')
 if (found or '') ~= ARGV[1] then return 0 end
+if ARGV[1]=='' and redis.call('EXISTS',KEYS[1])==1 then return 0 end
 redis.call('HSET',KEYS[1],'stamp',ARGV[2],'data',ARGV[3])
 return 1`;
-async function write(a){
+async function write(a,key=accountKey(a.nick)){
   const prev=a.stamp||'',next=randomUUID(),raw=JSON.stringify({...a,stamp:next});
   if(remote){
-    if(!await redis('EVAL',commitScript,1,accountKey(a.nick),prev,next,raw))throw busy();
+    if(!await redis('EVAL',commitScript,1,key,prev,next,raw))throw busy();
   }else{
     const old=localRead(a.nick);
     if((old?.stamp||'')!==prev)throw busy();

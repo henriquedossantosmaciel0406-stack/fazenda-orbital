@@ -7,23 +7,10 @@ const gate=require('./storage-gate.cjs');
 const {hash,fail}=original;
 const cloud=!!(process.env.VERCEL||process.env.BLOB_READ_WRITE_TOKEN);
 const primary=cloud?storage.primary:original;
-// Mira has its own account IDs, cookie and keys. No fallback to stale credentials.
-const inviteHash='1033c8d21c81be74a7639bbdbc5c364f999519aa448526ace49280792e9d44a2';
-const isAdmin=nick=>['rick','~rick'].includes(nick.toLowerCase());
-const profile=req=>req.mira?'mira':req.archive?'archive':'main';
-const backend=req=>req.mira?original:req.archive?storage.archive:primary;
+const backend=req=>req.archive?storage.archive:primary;
 const cookieName=archive=>archive?'orbital_vega':'orbital';
 const hasCookie=(req,name)=>(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='));
-async function primaryAccount(nick,fresh=false){
-  if(nick.startsWith('~'))return original.read(nick);
-  const saved=await primary.read(nick,fresh);
-  if(saved||!cloud)return saved;
-  const legacy=await original.read(nick);
-  if(!legacy)return null;
-  // Create-only copy. Concurrent imports must use the winning revision.
-  try{await primary.write(legacy);return legacy;}
-  catch(error){if(!error.retryable)throw error;return primary.read(nick,true);}
-}
+const primaryAccount=nick=>primary.read(nick);
 const derive = (pass,salt) => scrypt(pass,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024});
 const equal = (a,b) => a.length===b.length && crypto.timingSafeEqual(Buffer.from(a),Buffer.from(b));
 async function body(req){
@@ -40,14 +27,8 @@ async function body(req){
   throw fail(400,'Dados inválidos.');
 }
 async function current(req,fresh=false){
-  req.mira=cloud&&hasCookie(req,'orbital_profile')==='orbital_profile=mira';
-  if(req.mira){
-    const match=hasCookie(req,'orbital_mira')?.match(/^orbital_mira=(~[A-Za-z0-9_-]{3,16})\.([0-9a-f]{64})$/);
-    const a=match&&await original.read(match[1]),key=match&&hash(match[2]);
-    if(!a||!a.sessions.some(s=>s.hash===key&&s.until>Date.now()))throw fail(401,'Entre novamente em Mira.');
-    return {a,key};
-  }
-  await gate.requireReady();
+
+  if(hasCookie(req,'orbital_profile')&&!['orbital_profile=main','orbital_profile=archive'].includes(hasCookie(req,'orbital_profile')))throw fail(401,'Entre na sua conta original.');
   const preferArchive=hasCookie(req,'orbital_profile')?.endsWith('=archive');
   req.archive=cloud && !!hasCookie(req,'orbital_vega') && (preferArchive||!hasCookie(req,'orbital'));
   const prefix=cookieName(req.archive)+'=';
@@ -59,11 +40,6 @@ async function current(req,fresh=false){
 }
 function cookie(req,res,value,max){
   const secure=!!process.env.VERCEL||req.socket?.encrypted||process.env.COOKIE_SECURE==='1';
-  if(req.mira){
-    const flags='; Path=/; HttpOnly; SameSite=Strict'+(secure?'; Secure':'')+(max===null?'':'; Max-Age='+max);
-    res.setHeader('Set-Cookie',['orbital_mira='+value+flags,'orbital_profile=mira'+flags]);
-    return;
-  }
   res.setHeader('Set-Cookie',[cookieName(req.archive)+'='+value+'; Path=/; HttpOnly; SameSite=Strict'+(secure?'; Secure':'')+(max===null?'':'; Max-Age='+max),
     'orbital_profile='+(req.archive?'archive':'main')+'; Path=/; HttpOnly; SameSite=Strict'+(secure?'; Secure':'')+(max===null?'':'; Max-Age='+max),
     cookieName(!req.archive)+'=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0']);
@@ -75,7 +51,7 @@ async function issue(req,res,a,remember){
   cookie(req,res,a.nick+'.'+token,remember?days*86400:null);
 }
 function allowedSave(data,nick){
-  if(!data || isAdmin(nick))return data;
+  if(!data || nick.toLowerCase()==='rick')return data;
   if(data.prestige){delete data.prestige.abilities;delete data.prestige.cooldowns;}
   if(Array.isArray(data.plots))for(const p of data.plots)if(p?.mutation==='dragonfire'&&!require('./pranks.cjs').validFire(nick,p)){p.mutation=null;delete p.fireGrant;}
   if(data.activePet==='dragon')data.activePet=null;
@@ -89,14 +65,14 @@ function retiredStars(abilities){
 }
 function visibleSave(a){
   const p=a.save?.prestige;
-  if(isAdmin(a.nick)||!p?.abilities)return a.save;
+  if(a.nick.toLowerCase()==='rick'||!p?.abilities)return a.save;
   const refund=retiredStars(p.abilities);
   const prestige={...p,stars:(p.stars||0)+refund};delete prestige.abilities;delete prestige.cooldowns;
   return {...a.save,prestige};
 }
-const view=a=>({ok:true,nick:a.nick,orbitalPass:isAdmin(a.nick),save:visibleSave(a),revision:a.revision,lastSaveId:a.lastSaveId||null});
+const view=a=>({ok:true,nick:a.nick,orbitalPass:a.nick.toLowerCase()==='rick',save:visibleSave(a),revision:a.revision,lastSaveId:a.lastSaveId||null});
 function adminAction(a,data,roomOnly=false){
-  if(!isAdmin(a.nick))throw fail(403,'Comando exclusivo de Rick.');
+  if(a.nick.toLowerCase()!=='rick')throw fail(403,'Comando exclusivo de Rick.');
   if(roomOnly&&['freires','freires-stop'].includes(data.command))return {command:data.command};
   const commands=['clear','dawn','noon','sunset','night'];
   const events=['pest','tempest','aurora','rain','rainbow','festival','solar','drought','boom','dew','pollen','solstice','frostfront','vortex','lenticular'];
@@ -109,18 +85,16 @@ module.exports=async function api(req,res,route,attempt=0){
   const send=(status,data)=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}).end(JSON.stringify(data));
   try{
     if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)throw fail(403,'Origem inválida.');
-    if(['register','login','recover'].includes(route)&&req.method==='POST'){
-      req.body=await body(req);req.mira=cloud&&req.body.profile==='mira';
-    }else req.mira=cloud&&hasCookie(req,'orbital_profile')==='orbital_profile=mira';
-    if(!req.mira)await gate.requireReady();
-    if(route==='session'&&req.method==='GET')return send(200,{...view((await current(req,cloud)).a),profile:profile(req)});
+
+    if(route==='session'&&req.method==='GET')return send(200,{...view((await current(req,cloud)).a),profile:req.archive?'archive':'main'});
     if(req.method!=='POST')throw fail(405,'Método inválido.');
     const data=await body(req);req.body=data;
+    if(data.profile&&!['main','archive'].includes(data.profile))throw fail(409,'Versão antiga do jogo. Atualize a página.');
     if(['register','login','recover'].includes(route)){
       const {limit}=original;
       await limit(String((process.env.VERCEL&&req.headers['x-vercel-forwarded-for'])||req.socket?.remoteAddress||'local').split(',')[0].trim());
-      const nick=(req.mira?'~':'')+String(data.nick||'').trim(),pass=data.pass;
-      if(!/^[A-Za-z0-9_-]{3,16}$/.test(req.mira?nick.slice(1):nick)||typeof pass!=='string'||pass.length<4||pass.length>128)throw fail(400,'Use um nick de 3 a 16 caracteres e uma senha de 4 a 128.');
+      const nick=String(data.nick||'').trim(),pass=data.pass;
+      if(!/^[A-Za-z0-9_-]{3,16}$/.test(nick)||typeof pass!=='string'||pass.length<4||pass.length>128)throw fail(400,'Use um nick de 3 a 16 caracteres e uma senha de 4 a 128.');
       const requestKey=typeof data.requestKey==='string'&&/^[a-f0-9-]{36}$/.test(data.requestKey)?data.requestKey:null;
       const operation=requestKey&&hash(route+'|'+requestKey);
       const newRecovery=salt=>requestKey?crypto.createHmac('sha256',requestKey).update(salt).digest('hex').slice(0,32):crypto.randomBytes(16).toString('hex');
@@ -132,8 +106,8 @@ module.exports=async function api(req,res,route,attempt=0){
       let a,recovery;
       req.archive=false;
       if(route==='register'){
-        if(isAdmin(nick)&&(!req.mira||!equal(hash(String(data.invite||'').trim()),inviteHash)))throw fail(409,'Este nome é reservado.');
-        if(!req.mira&&cloud&&await storage.archive.read(nick))throw fail(409,'Nick já cadastrado.');
+        if(nick.toLowerCase()==='rick')throw fail(409,'Este nome é reservado.');
+        if(cloud&&await storage.archive.read(nick))throw fail(409,'Nick já cadastrado.');
         a=await primaryAccount(nick,attempt>0);
         if(a){
           if(!await replay(a))throw fail(409,'Nick já cadastrado.');
@@ -152,7 +126,7 @@ module.exports=async function api(req,res,route,attempt=0){
         };
         const archiveFirst=hasCookie(req,'orbital_profile')?.endsWith('=archive')||
           (!hasCookie(req,'orbital')&&!!hasCookie(req,'orbital_vega'));
-        const sources=cloud&&!req.mira?(archiveFirst?[true,false]:[false,true]):[false];
+        const sources=cloud?(archiveFirst?[true,false]:[false,true]):[false];
         let unavailable;
         for(const archive of sources){
           let candidate;
@@ -161,6 +135,7 @@ module.exports=async function api(req,res,route,attempt=0){
           if(await tryAccount(candidate)){a=candidate;req.archive=archive;break;}
         }
         if(!a){
+          if(unavailable?.code==='CLOUD_PAUSED')throw unavailable;
           if(unavailable)throw fail(503,'Não foi possível consultar a conta original agora. Seu progresso continua guardado.');
           throw fail(401,route==='recover'?'Nick ou chave incorretos.':'Nick ou senha incorretos.');
         }
@@ -170,14 +145,14 @@ module.exports=async function api(req,res,route,attempt=0){
           recovery=newRecovery(salt);Object.assign(a,{salt,digest,lastAuth:operation,recovery:hash(recovery),sessions:[]});
         }
       }
-      await issue(req,res,a,!!data.remember);return send(200,{...view(a),profile:profile(req),recovery});
+      await issue(req,res,a,!!data.remember);return send(200,{...view(a),profile:req.archive?'archive':'main',recovery});
     }
     const {a,key}=await current(req,attempt>0);
     if(route==='prank-ticket'){const ticket=require('./pranks.cjs').issue(a,data);console.info('orbital-prank-issued',data.command);return send(200,{ok:true,ticket});}
     if(route==='prank-check'){const prank=require('./pranks.cjs').verify(a,data.ticket);console.info('orbital-prank-verified',prank.command);return send(200,{ok:true,prank});}
     if(route==='admin')return send(200,{ok:true,...adminAction(a,data)});
     if(route==='save'){
-      if(data.nick!==a.nick||(data.profile&&data.profile!==profile(req)))throw fail(409,'A conta mudou em outra aba. Reabra o jogo.');
+      if(data.nick!==a.nick||(data.profile&&data.profile!==(req.archive?'archive':'main')))throw fail(409,'A conta mudou em outra aba. Reabra o jogo.');
       const opId=typeof data.opId==='string'&&/^[0-9a-f-]{36}$/.test(data.opId)?data.opId:null;
       if(opId && a.lastSaveId===opId && a.revision===data.revision+1){console.info('orbital-save-confirmed',a.revision,'replayed');return send(200,{ok:true,revision:a.revision});}
       if(data.revision!==a.revision){
@@ -185,7 +160,7 @@ module.exports=async function api(req,res,route,attempt=0){
         throw fail(409,'Há progresso mais recente em outro navegador. Reabra o jogo para carregá-lo.');
       }
       if(data.save!==null&&!validSave(data.save))throw fail(400,'Progresso inválido.');
-      if(!isAdmin(a.nick)&&data.save?.prestige?.abilities){
+      if(a.nick.toLowerCase()!=='rick'&&data.save?.prestige?.abilities){
         // Uma aba antiga ainda envia as técnicas. Reembolsa só a posse já registrada.
         data.save.prestige.stars=(data.save.prestige.stars||0)+retiredStars(a.save?.prestige?.abilities);
       }
@@ -195,7 +170,7 @@ module.exports=async function api(req,res,route,attempt=0){
     if(route==='logout'){a.sessions=a.sessions.filter(s=>s.hash!==key);await backend(req).write(a);cookie(req,res,'',0);return send(200,{ok:true});}
     throw fail(404,'Rota desconhecida.');
   }catch(e){
-    if(e.code==='CLOUD_PAUSED'||gate.suspended(e)){
+    if(e.code==='CLOUD_PAUSED'){
       res.setHeader('X-Orbital-Cloud','paused');
       return send(503,{ok:false,code:'CLOUD_PAUSED',error:gate.paused().message});
     }

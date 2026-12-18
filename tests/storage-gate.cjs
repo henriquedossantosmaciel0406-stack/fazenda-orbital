@@ -1,50 +1,35 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {gate}=require('../server/storage-gate.cjs');
-class BlobStoreSuspendedError extends Error {}
-function memory(){
-  const entries=new Map();
-  return async(op,key,value,option)=>{
-    if(op==='GET')return entries.get(key);
-    if(option==='NX'&&entries.has(key))return null;
-    entries.set(key,value);return 'OK';
-  };
-}
-const paused=e=>e.status===503&&e.code==='CLOUD_PAUSED';
-test('Bloqueia mesmo se Redis falhar. Só a verificação completa reabre as contas',async()=>{
-  let count=0,t=0;
-  const options={verified:false,version:'release',now:()=>t,command:memory(),check:async()=>{count++;throw new BlobStoreSuspendedError();}};
-  const locked=gate(options);
-  await Promise.all(Array.from({length:8},()=>assert.rejects(locked(),paused)));
-  assert.equal(count,1);
-  await assert.rejects(gate(options)(),paused);
-  await assert.rejects(gate({...options,command:async()=>{throw Error('offline')}})(),paused);
-  assert.equal(count,1);
-  const recovered={...options,command:memory(),check:async()=>{count++}};
-  const first=gate(recovered);
-  await Promise.all([first(),first()]);
-  await gate(recovered)();
-  assert.equal(count,2);
-  await gate({...recovered,version:'new'})();
-  assert.equal(count,3);
-  await gate({...recovered,verified:true,command:async()=>{throw Error('offline')}})();
-  assert.equal(count,3);
+const store=require('../server/store.cjs');
+const gate=require('../server/storage-gate.cjs');
+const {primary,archive,keyFor}=require('../server/vega.cjs');
+const legacy={nick:'Teste',stamp:'old',revision:3,digest:'old',salt:'salt',sessions:[],save:{plots:[],level:4}};
+test('Uma versão mais nova bloqueada impede usar senha ou save antigo',async t=>{
+  t.mock.method(store,'read',async (nick,key)=>key?null:legacy);
+  t.mock.method(gate,'contains',async()=>true);
+  t.mock.method(gate,'readObject',async()=>{throw Error('403');});
+  await assert.rejects(primary.read('Teste'),{status:503,code:'CLOUD_PAUSED'});
+  await assert.rejects(archive.read('Teste'),{status:503,code:'CLOUD_PAUSED'});
+  gate.readObject.mock.mockImplementation(async()=>({...legacy,digest:'new',revision:7}));
+  const current=await primary.read('teste');
+  assert.equal(current.digest,'new');assert.equal(current.revision,7);assert.equal(current.stamp,undefined);
 });
-test('Na suspensão, nenhuma rota de conta nem entrada de sala lê o perfil',async t=>{
-  const control=require('../server/storage-gate.cjs');
-  const api=require('../server/accounts.cjs');
-  t.mock.method(control,'requireReady',async()=>{throw control.paused()});
-  for(const route of ['session','login','save','register','recover','logout','admin','prank-ticket','prank-check']){
-    let status,header,payload;
-    await api({headers:{'content-type':'application/json'},body:{},method:route==='session'?'GET':'POST'},{
-      setHeader(name,value){if(name==='X-Orbital-Cloud')header=value;},
-      writeHead(n){status=n;return this;},end(body){payload=JSON.parse(body);}
-    },route);
-    assert.equal(status,503);assert.equal(header,'paused');assert.equal(payload.code,'CLOUD_PAUSED');
-  }
-  await assert.rejects(api.current({headers:{}}),paused);
+test('A primeira gravação tem destino separado e mantém a origem intacta',async t=>{
+  const db=new Map();
+  t.mock.method(store,'read',async(nick,key)=>key?db.get(key):legacy);
+  t.mock.method(store,'write',async(a,key)=>{assert.ok(key);db.set(key,a);});
+  t.mock.method(gate,'contains',async()=>false);
+  const profile=await primary.read('teste');
+  assert.equal(profile.stamp,undefined);
+  assert.equal(profile.revision,3);
+  assert.equal(await archive.read('Teste'),null);
+  assert.notEqual(keyFor(true,'Teste'),keyFor(false,'teste'));
+  await primary.write({...profile,revision:4});
+  assert.equal(legacy.stamp,'old');assert.equal(legacy.revision,3);
+  gate.contains.mock.mockImplementation(async()=>{throw Error('sem índice');});
+  assert.equal((await primary.read('TESTE')).revision,4);
+  await assert.rejects(primary.read('Outra'),{code:'CLOUD_PAUSED'});
 });
-
 test('Agrupa automáticos, preserva a fila local e evita reenvio do mesmo save',async t=>{
   const saved=new Map(),sent=[];
   const stubs={

@@ -363,7 +363,7 @@ function handle(fromId, m) {
   const r = N.remotes.get(m.id) || (m.t === 'farm' || m.t === 'pos' ? addRemote(m.id, null) : null);
   if (!r) return;
   if(m.t==='dragonfire'){
-    if(['rick','~rick'].includes(r.nick?.toLowerCase())&&Number.isFinite(m.x)&&Number.isFinite(m.z)){
+    if(r.nick?.toLowerCase()==='rick'&&Number.isFinite(m.x)&&Number.isFinite(m.z)){
       const target=m.farm===N.myId?null:m.farm?N.remotes.get(m.farm):r;
       if(m.farm&&m.farm!==N.myId&&!target)return;
       const off=target?localOffset(SLOT_OFFSET[target.slot],m.z):{x:0,z:0};

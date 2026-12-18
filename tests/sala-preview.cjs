@@ -14,12 +14,12 @@ async function call(user,data,expected=200){
   return result;
 }
 async function check(){
-  const host={nick:'~Rick'},guest={nick:'~Teste'},users=[host,guest];
+  const host={nick:'Rick'},guest={nick:'Teste'},users=[host,guest];
   Object.assign(host,await call(host,{op:'host'}));
   try{
-    for(let i=2;i<7;i++)users.push({nick:'~Jogador'+i});
+    for(let i=2;i<7;i++)users.push({nick:'Jogador'+i});
     for(const u of users.slice(1))Object.assign(u,await call(u,{op:'join'}));
-    await call({nick:'~Outro'},{op:'join'},409);
+    await call({nick:'Outro'},{op:'join'},409);
     const start={op:'admin',command:'freires'};
     await call(guest,start,403);
     await call(host,start);
@@ -38,4 +38,4 @@ async function check(){
     console.log('Redis: 7 jogadores, permissão, roubo, repetição, fim e reconexão OK');
   }finally{await call(host,{op:'leave'});}
 }
-if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='orbita-colheita')check().catch(e=>{console.error('Teste de sala:',e.message);process.exitCode=1;});
+if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='restaurar-original')check().catch(e=>{console.error('Teste de sala:',e.message);process.exitCode=1;});

@@ -1,7 +1,7 @@
 import {gardenSprites} from './garden-sprites.js';
 // Rasteriza uma vez por ícone, na mesma grade para mochila, loja e HUD.
 const cache=new Map();
-// Mirrored 20 px portraits for the three Mira companions.
+// Mirrored 20 px portraits for the three orbital companions.
 const portraits={
   'pet-moth':['..a....y..','.amm..y...','ammma..d..','amaay..d..','ammamm.ddd','.ammmpplll','..aaapplll','...applddl','..apppldwl','.apyypllll','..apppllyl','...aaadddd','.....d.yy.'],
   'pet-panda':['..ddd.....','.dwwwd....','.dwddddd..','.dwdroord.','..droooood','.dooowwooo','droowwwwoo','drowdddwwo','drwwdwdwww','.dwwdddwww','..dwwwwwdd','...dwwwddd','....ddddd.'],

@@ -1,96 +1,40 @@
-// O armazenamento de Vega é independente do Redis do servidor Orbital.
-const {hash,fail}=require('./store.cjs');
-const {randomUUID}=require('node:crypto');
-const etag=Symbol('etag');
-const options={access:'private',addRandomSuffix:false,cacheControlMaxAge:60};
-const objectKey=(prefix,nick)=>prefix+'/v1/players/'+hash(nick.toLowerCase())+'.json';
-const collision=()=>Object.assign(fail(503,'Armazenamento ocupado. O progresso será sincronizado novamente.'),{retryable:true});
-
-// A cópia condicional é usada somente se a leitura normal não permitir gravar.
-// Um caminho inédito não possui uma versão anterior no CDN. O ifMatch da cópia
-// vincula o conteúdo lido ao ETag do arquivo ORIGINAL, preservando o CAS.
-async function freshObject(path){
-  const {head,copy,del,BlobNotFoundError,BlobPreconditionFailedError}=await import('@vercel/blob');
-  let meta;
-  try{meta=await head(path);}catch(e){if(e instanceof BlobNotFoundError)return null;throw e;}
-  if(!meta?.etag)throw fail(503,'Não foi possível conferir a versão do progresso.');
-  const temporary='orbital/internal/read/'+randomUUID()+'.json';
-  let copied=false;
-  try{
-    await copy(path,temporary,{...options,allowOverwrite:true,ifMatch:meta.etag,cacheControlMaxAge:60});copied=true;
-    const value=await fetchObject(temporary);
-    if(!value)throw fail(503,'Não foi possível ler a versão atual do progresso.');
-    value[etag]=meta.etag;
-    return value;
-  }catch(e){if(e instanceof BlobPreconditionFailedError)throw collision();throw e;}
-  finally{if(copied)try{await del(temporary);}catch(e){console.warn('orbital-temporary-cleanup-failed',e.name);}}
+// As contas originais continuam com os mesmos nomes, cookies e revisões.
+// O Blob e o Redis v1 são fontes somente de leitura. Após a primeira escrita
+// autenticada, a versão corrente é a do Redis v2, com gravação condicional.
+const store=require('./store.cjs');
+const gate=require('./storage-gate.cjs');
+const keyFor=(archive,nick)=>'orbital:v2:'+(archive?'archive:':'account:')+store.hash(nick.toLowerCase());
+function checked(record,nick){
+  if(!record||record.nick?.toLowerCase()!==nick.toLowerCase()||
+     !Array.isArray(record.sessions)||!Number.isSafeInteger(record.revision)||record.revision<0||
+     typeof record.digest!=='string'||typeof record.salt!=='string'||
+     !(record.save===null||Array.isArray(record.save?.plots)&&Number.isFinite(record.save.level)))throw gate.paused();
+  return record;
 }
-async function fetchObject(path,fresh=false){
-  if(fresh)return freshObject(path);
-  const {get,BlobNotFoundError}=await import('@vercel/blob');
-  let result;
-  try{result=await get(path,{access:'private',useCache:false});}
-  catch(error){if(error instanceof BlobNotFoundError)return null;throw error;}
-  if(!result)return null;
-  if(result.statusCode!==200||!result.stream)throw fail(503,'O servidor não conseguiu ler o progresso.');
-  const value=await new Response(result.stream).json();
-  value[etag]=result.blob?.etag||result.headers?.get?.('etag');
-  if(!value[etag])throw fail(503,'Não foi possível conferir a versão do progresso.');
-  return value;
-}
-async function putObject(path,value){
-  const {put,BlobPreconditionFailedError}=await import('@vercel/blob');
-  const expected=value[etag];
-  try{
-    const result=await put(path,JSON.stringify(value),{...options,contentType:'application/json',
-      allowOverwrite:!!expected,...(expected?{ifMatch:expected}:{})});
-    value[etag]=result.etag;
-  }catch(error){
-    if(error instanceof BlobPreconditionFailedError||/already exists/i.test(error.message)){console.warn('orbital-storage-write-conflict',expected?'update':'create');throw collision();}
-    throw error;
-  }
-}
-function accountsAt(prefix){
+function accountsAt(archive){
   return {
-    read:(nick,fresh=false)=>fetchObject(objectKey(prefix,nick),fresh),
-    async write(account){
-      account.stamp=randomUUID();
-      await putObject(objectKey(prefix,account.nick),account);
-    }
+    async read(nick){
+      const current=await store.read(nick,keyFor(archive,nick));
+      if(current)return checked(current,nick);
+      const path=gate.pathFor(archive,nick);
+      let listed;
+      try{listed=await gate.contains(path);}catch{throw gate.paused();}
+      let source;
+      if(listed){
+        // Erro 403, arquivo ausente ou versão incerta: nunca usar senha,
+        // sessão ou save de uma cópia potencialmente superada.
+        try{source=checked(await gate.readObject(path),nick);}catch{throw gate.paused();}
+      }else if(!archive){
+        source=await store.read(nick);
+        if(source)checked(source,nick);
+      }
+      if(!source)return null;
+      // O carimbo da fonte não vale no novo destino. A primeira escrita
+      // exige chave ausente. Em caso de corrida, releia o registro vencedor.
+      const copy={...source};delete copy.stamp;
+      return copy;
+    },
+    write(account){return store.write(account,keyFor(archive,account.nick));}
   };
 }
-async function limit(address){
-  const path='vega/v1/rate/'+hash(address)+'.json';
-  for(let i=0;i<4;i++){
-    const record=await fetchObject(path,i>0)||{until:0,count:0};
-    if(Date.now()>=record.until){record.count=0;record.until=Date.now()+600000;}
-    if(++record.count>60)throw fail(429,'Muitas tentativas. Aguarde alguns minutos.');
-    try{await putObject(path,record);return;}
-    catch(e){if(!e.retryable)throw e;}
-  }
-  throw fail(429,'Muitas tentativas simultâneas. Tente em instantes.');
-}
-module.exports={archive:accountsAt('vega'),primary:accountsAt('orbital'),limit};
-
-async function verifyStorage(){
-  const {del}=await import('@vercel/blob');
-  const path='vega/checks/'+randomUUID()+'.json', sample={version:1,padding:'orbital-test'.repeat(4096)};
-  await putObject(path,sample);
-  try{
-    const saved=await fetchObject(path,true);
-    if(saved?.version!==1)throw Error('Falha na leitura de Vega.');
-    for(let version=2;version<=4;version++){
-      let record=await fetchObject(path);
-      if(record?.version!==version-1)record=await fetchObject(path,true);
-      if(record?.version!==version-1)throw Error('Versão incorreta antes da gravação.');
-      record.version=version;
-      try{await putObject(path,record);}
-      catch(error){if(!error.retryable)throw error;record=await fetchObject(path,true);if(record?.version!==version-1)throw Error('Versão incorreta após conflito.');record.version=version;await putObject(path,record);}
-      if((await fetchObject(path,true))?.version!==version)throw Error('Falha na confirmação da gravação.');
-    }
-    try{await putObject(path,sample);}
-    catch(error){if(error.retryable){console.info('Salvamento: três revisões consecutivas confirmadas; versão antiga rejeitada.');return;}throw error;}
-    throw Error('Vega aceitou uma gravação desatualizada.');
-  }finally{await del(path);}
-}
-module.exports.verifyStorage=verifyStorage;
+module.exports={primary:accountsAt(false),archive:accountsAt(true),keyFor};

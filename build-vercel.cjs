@@ -7,7 +7,7 @@ for(const file of ['js/landmarks.js','js/harbor.js','js/landscape-paint.js','js/
   const check=spawnSync(process.execPath,['--input-type=module','--check'],{input:fs.readFileSync(path.join(__dirname,file),'utf8'),encoding:'utf8'});
   if(check.status!==0)throw Error('Falha de sintaxe: '+file+'\n'+(check.stderr||check.error));
 }
-for(const file of ['server/storage-gate.cjs','server/http-rooms.cjs','server/pranks.cjs','server/accounts.cjs','server/vega.cjs']){
+for(const file of ['server/store.cjs','server/storage-gate.cjs','server/http-rooms.cjs','server/pranks.cjs','server/accounts.cjs','server/vega.cjs']){
   const check=spawnSync(process.execPath,['--check',path.join(__dirname,file)],{encoding:'utf8'});
   if(check.status!==0)throw Error('Falha de sintaxe: '+file+'\n'+(check.stderr||check.error));
 }
@@ -26,26 +26,21 @@ const page=fs.readFileSync(path.join(__dirname,'index.html'),'utf8')
   .replace('<head>','<head><meta name="orbital-relay" content="/api/room">');
 fs.writeFileSync(path.join(out,'index.html'),page);
 
-
-if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='restaurar-original'){
-  void (async()=>{
-    const {list}=await import('@vercel/blob');
-    const {redis,hash}=require('./server/store.cjs');
-    const ids=new Set(),archived=new Set(),legacy=new Set();
-    for(const [prefix,found] of [['orbital/v1/players/',ids],['vega/v1/players/',archived]]){
-      let cursor;
-      do{
-        const data=await list({prefix,cursor,limit:1000});
-        for(const {pathname} of data.blobs)found.add(pathname.slice(prefix.length,-5));
-        cursor=data.cursor;
-      }while(cursor);
+if(['production','preview'].includes(process.env.VERCEL_ENV)){
+  async function prepare(){
+    const {inventory}=require('./server/storage-gate.cjs');
+    const {redis}=require('./server/store.cjs');
+    const version=process.env.VERCEL_URL||process.env.VERCEL_DEPLOYMENT_ID;
+    if(!version||await redis('PING')!=='PONG')throw Error('Banco indisponível');
+    const paths=await inventory();
+    fs.writeFileSync(path.join(__dirname,'server/storage-state.json'),JSON.stringify({version,paths}));
+    console.log('Servidor original conectado. Arquivos protegidos:',paths.length);
+    if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='restaurar-original'){
+      for(const file of ['tests/original-preview.cjs','tests/sala-preview.cjs']){
+        const result=spawnSync(process.execPath,[file],{stdio:'inherit',timeout:60000});
+        if(result.status!==0)throw Error('Falha em prévia');
+      }
     }
-    let cursor='0';
-    for(let i=0;i<50;i++){
-      const [next,keys]=await redis('SCAN',cursor,'MATCH','orbital:v1:account:*','COUNT',500);
-      for(const k of keys)legacy.add(hash(k.slice('orbital:v1:account:'.length)));
-      cursor=String(next);if(cursor==='0')break;
-    }
-    console.log('Inventário',ids.size,archived.size,legacy.size,[...legacy].filter(k=>!ids.has(k)).length,'ADM',ids.has(hash('rick')),archived.has(hash('rick')),legacy.has(hash('rick')));
-  })().catch(e=>console.warn('Inventário indisponível',e.name,e.status));
+  }
+  prepare().catch(error=>{console.error('Publicação interrompida na verificação das contas.',error.name,error.status);process.exitCode=1;});
 }

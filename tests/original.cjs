@@ -4,12 +4,12 @@ const {randomUUID}=require('node:crypto');
 process.env.VERCEL='1';
 const store=require('../server/store.cjs'),gate=require('../server/storage-gate.cjs');
 const api=require('../server/accounts.cjs');
-test('Mira: cadastro, sessão, revisão, recuperação e isolamento durante suspensão',async t=>{
+test('Original: cadastro, sessão, revisão, recuperação e isolamento durante suspensão',async t=>{
   const db=new Map();
-  t.mock.method(store,'read',async nick=>structuredClone(db.get(nick)));
-  t.mock.method(store,'write',async a=>{assert.match(a.nick,/^~/);db.set(a.nick,structuredClone(a));});
+  t.mock.method(store,'read',async (nick,key)=>key?structuredClone(db.get(key)):null);
+  t.mock.method(store,'write',async (a,key)=>{assert.ok(key);db.set(key,structuredClone(a));});
   t.mock.method(store,'limit',async()=>{});
-  t.mock.method(gate,'requireReady',async()=>{throw gate.paused()});
+  t.mock.method(gate,'contains',async()=>false);
   let cookie='';
   async function request(route,body,status){
     let response;
@@ -20,20 +20,20 @@ test('Mira: cadastro, sessão, revisão, recuperação e isolamento durante susp
     assert.equal(response.status,status,route+' '+(response.data.error||''));
     return response.data;
   }
-  const user={nick:'Teste',profile:'mira',pass:randomUUID(),remember:true};
+  const user={nick:'Teste',profile:'main',pass:randomUUID(),remember:true};
   await request('register',{...user,nick:'Rick'},409);
   const {recovery}=await request('register',user,200);
-  assert.equal((await request('session',null,200)).nick,'~Teste');
+  assert.equal((await request('session',null,200)).nick,'Teste');
   await request('register',user,409);
-  const change={nick:'~Teste',profile:'mira',revision:0,opId:randomUUID(),save:{plots:[],level:7,adoptedPets:['dragon','moth']}};
+  const change={nick:'Teste',profile:'main',revision:0,opId:randomUUID(),save:{plots:[],level:7,adoptedPets:['dragon','moth']}};
   await request('save',change,200);
   await request('save',change,200);
   await request('save',{...change,opId:randomUUID()},409);
-  await request('save',{...change,profile:'main'},409);
+  await request('save',{...change,profile:'archive'},409);
   await request('admin',{event:'rain'},403);
   await request('logout',{},200);
-  await request('session',null,503);
-  await request('login',{...user,profile:'main'},503);
+  await request('session',null,401);
+  await request('login',{...user,profile:'retired'},409);
   await request('login',{...user,pass:'errada'},401);
   const restored=await request('login',user,200);
   assert.equal(restored.revision,1);assert.deepEqual(restored.save.adoptedPets,['moth']);

@@ -7,8 +7,7 @@ export let visiting=false;
 export function enterVisitor(){visiting=true;}
 let revision=0,nick='',queued,flight=null,retry=0,blocked=false,urgent=false;
 // A cópia local continua a cada 8 s. Agrupe apenas envios automáticos.
-const SAVE_INTERVAL=300000;
-const isMira=()=>nick.startsWith('~');
+const SAVE_INTERVAL=60000;
 let confirmed;
 const pendingKey=()=> (archiveProfile?'vega-pendente:':'orbital-pendente:')+nick.toLowerCase();
 export async function api(route,data){
@@ -82,7 +81,7 @@ export function queueSave(data,immediate=false){
     return;
   }
   if(!retry&&!flight){
-    const delay=Math.max(0,lastSuccess+(isMira()?60000:SAVE_INTERVAL)-Date.now());
+    const delay=Math.max(0,lastSuccess+SAVE_INTERVAL-Date.now());
     if(delay)retry=setTimeout(flush,delay);else void flush();
   }
 }
@@ -93,7 +92,7 @@ export async function flush(){
   if(!sending){sending=queued;queued=null;urgent=false;}
   journal();
   flight=(async()=>{
-    const r=await api('save',{nick,profile:isMira()?'mira':archiveProfile?'archive':'main',revision,opId:sending.id,save:sending.save});
+    const r=await api('save',{nick,profile:archiveProfile?'archive':'main',revision,opId:sending.id,save:sending.save});
     if(r.ok){
       revision=r.revision;lastSuccess=Date.now();confirmed=JSON.stringify(sending.save);sending=null;failures=0;journal();message('');
     }else{
@@ -110,7 +109,7 @@ export async function flush(){
   const ok=await flight;flight=null;
   if(ok&&queued){
     if(urgent){urgent=false;retry=setTimeout(flush,0);}
-    else retry=setTimeout(flush,isMira()?60000:SAVE_INTERVAL);
+    else retry=setTimeout(flush,SAVE_INTERVAL);
   }
   return ok;
 }

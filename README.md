@@ -1,8 +1,8 @@
-## Arquipélago de Mira
+# Fazenda Orbital
 
-No jogo hospedado, selecione **Mira** para criar uma fazenda online independente. O apelido aparece com `~` durante a partida. Ao entrar ou recuperar, informe o apelido sem esse símbolo. Guarde a chave de recuperação. O perfil Rick de Mira exige um convite individual no cadastro.
+Entre com o nick e a senha de sempre. O progresso fica vinculado à sua conta. Se o servidor avisar que a leitura está bloqueada, tente de novo quando a Vercel liberar o armazenamento.
 
-**Original** continua usando o armazenamento anterior. Se a verificação do Blob falhar por suspensão, o jogo bloqueia acesso a esse perfil até validar leitura, escrita e revisões novamente. Não existe migração automática entre Original, Mira e Visitante. Cada um mantém o próprio progresso.
+O servidor lê as contas antigas sem alterar a origem. Se o inventário indicar uma versão no Blob, ela precisa ser lida e conferida antes de liberar o acesso. Na primeira gravação autenticada, a conta passa a usar revisões condicionais no Redis v2. As cópias anteriores permanecem intactas.
 
 - Use **M** ou **P → Mapa** para visitar uma das seis fazendas vizinhas. Também é possível atravessar as pontes laterais e do sul.
 - Em **Observatório ADM → Eventos**, ative **Freires gulosão** numa sala oficial com pelo menos dois jogadores. Durante 150 segundos, aproxime-se de uma planta comum madura de um vizinho e use **V** ou toque no aviso. A colheita dá uma unidade e deixa a planta com 55% de crescimento. A fazenda fica protegida por 18 segundos. A Ilha Cristalina e as mutações não participam.
@@ -11,7 +11,7 @@ No jogo hospedado, selecione **Mira** para criar uma fazenda online independente
 
 ### Verificação
 
-Com Node.js 22.15+ ou 24+, rode `node --test tests/*.cjs` e `node build-vercel.cjs`. A prévia da branch `orbita-colheita` também exercita uma conta descartável e uma sala isolada no Redis. Os testes de sala simulam os participantes no servidor e não medem desempenho de sete navegadores.
+Com Node.js 22.15+ ou 24+, rode `node --test tests/*.cjs` e `node build-vercel.cjs`. A prévia da branch `restaurar-original` também exercita uma conta descartável e uma sala isolada no Redis. Os testes de sala simulam os participantes no servidor e não medem desempenho de sete navegadores.
 
 ## Histórico do projeto
 

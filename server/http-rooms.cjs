@@ -145,18 +145,18 @@ module.exports=async function handle(req,res){
     const admission=op==='host'||op==='join';
     let id=d.id,token=d.token,nick='',packets=[],action=null,newToken=null;
     if(admission){
-      const {a}=await accounts.current(req);nick=a.nick.toLowerCase().replace(/^~rick$/,'rick');
+      const {a}=await accounts.current(req);nick=a.nick.toLowerCase();
       id=randomUUID();token=randomBytes(32).toString('hex');
     }else{
       if(!identity.test(id)||typeof token!=='string'||!/^([a-f0-9]{64})$/.test(token))throw fail(401,'Sessão da sala inválida.');
       if(op==='resume'){
         if(!['host','join'].includes(d.role))throw fail(400,'Tipo de reconexão inválido.');
-        const {a}=await accounts.current(req);nick=a.nick.toLowerCase().replace(/^~rick$/,'rick');newToken=randomBytes(32).toString('hex');
+        const {a}=await accounts.current(req);nick=a.nick.toLowerCase();newToken=randomBytes(32).toString('hex');
       }
       if(op==='admin'){
         const {a}=await accounts.current(req);
         if(d.player){
-          if(!['rick','~rick'].includes(a.nick.toLowerCase()))throw fail(403,'Apenas Rick pode ajudar outra fazenda.');
+          if(a.nick.toLowerCase()!=='rick')throw fail(403,'Apenas Rick pode ajudar outra fazenda.');
           if(!identity.test(d.player))throw fail(400,'Jogador inválido.');
           if(require('./pranks.cjs').allowed.has(d.command)&&typeof d.ticket==='string'&&/^[a-f0-9-]{36}$/.test(d.castId||'')){
             const grant=require('./pranks.cjs').inspect(d.ticket);
@@ -166,7 +166,7 @@ module.exports=async function handle(req,res){
           else if(['irrigate','cure'].includes(d.command))action={assist:d.command};
           else throw fail(400,'Comando desconhecido.');
         }else action=accounts.adminAction(a,d,true);
-        nick=a.nick.toLowerCase().replace(/^~rick$/,'rick');
+        nick=a.nick.toLowerCase();
       }
       if(op==='steal'||op==='confirm'){
         if(!identity.test(d.peer)||!identity.test(d.plant)||!/^\w{1,40}$/.test(d.crop))throw fail(400,'Colheita inválida.');
@@ -190,7 +190,7 @@ module.exports=async function handle(req,res){
       }
     }
     const known=Object.fromEntries(Object.entries(d.known||{}).filter(([peer,v])=>identity.test(peer)&&Number.isSafeInteger(v)).slice(0,7));
-    const result=await redis('EVAL',roomScript,1,'orbital:v1:{room-'+code+'}',op,id,hash(token),nick,Date.now(),d.seq||0,d.after||0,JSON.stringify(packets),op==='resume'?hash(newToken):JSON.stringify(action),op==='resume'?d.role:op==='admin'&&d.player||'',d.compact?'1':'0',JSON.stringify(known),d.idle===true&&packets.length===0?'1':'0',d.rtc===true?'1':'0');
+    const result=await redis('EVAL',roomScript,1,'orbital:v2:{room-'+code+'}',op,id,hash(token),nick,Date.now(),d.seq||0,d.after||0,JSON.stringify(packets),op==='resume'?hash(newToken):JSON.stringify(action),op==='resume'?d.role:op==='admin'&&d.player||'',d.compact?'1':'0',JSON.stringify(known),d.idle===true&&packets.length===0?'1':'0',d.rtc===true?'1':'0');
     const [status,message,size,rows,positions,members,raidLeft]=result;
     if(status!==200)throw fail(status,message);
     if(admission)return send(200,{ok:true,id,token,size,readOnlyPoll:true});

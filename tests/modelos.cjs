@@ -13,7 +13,7 @@ globalThis.document={querySelector:()=>null,getElementById:()=>null};
 globalThis.addEventListener=()=>{};
 globalThis.window=globalThis;
 globalThis.location=new URL('http://localhost');
-test('Modelos de Mira, animação e geometria de cada ancoradouro',async()=>{
+test('Modelos dos companheiros, animação e geometria de cada ancoradouro',async()=>{
   const THREE=await import('three');
   const {slots,onBridge,offsetAt,localOffset}=await import('../js/harbor.js');
   const {makeCompanion,animateCompanion}=await import('../js/companions.js');
