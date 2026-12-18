@@ -39,9 +39,9 @@ if(['production','preview'].includes(process.env.VERCEL_ENV)){
       const cf=require('./server/cf.cjs');
       if(!await cf.call({op:'reserve',ids:paths.map(p=>'orbital:v2:'+(p.startsWith('vega/')?'archive:':'account:')+p.split('/').pop().slice(0,-5))}))throw Error('Reserva');
       console.log('Conexão privada ao D1 verificada.');
+      await require('./server/transfer.cjs')(paths,out);
     }
     if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='restaurar-original'){
-      await require('./server/transfer.cjs')(paths,out);
       for(const file of ['tests/original-preview.cjs','tests/sala-preview.cjs']){
         const result=spawnSync(process.execPath,[file],{stdio:'inherit',timeout:60000});
         if(result.status!==0)throw Error('Falha em prévia');

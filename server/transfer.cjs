@@ -50,7 +50,12 @@ async function transfer(paths,out){
     while(files.length){
       const f=files.pop(),body=fs.readFileSync(path.join(out,f));
       const url='/_asset?file='+encodeURIComponent('/'+f.split(path.sep).join('/'));
-      if(!await call(body,url,{'x-hash':hash(body)}))throw Error('Arquivo não confirmado');
+      for(let attempt=0;attempt<3;attempt++){
+        try{
+          if(!await call(body,url,{'x-hash':hash(body)}))throw Error('Arquivo não confirmado');
+          break;
+        }catch(e){if(attempt===2)throw e;await new Promise(resolve=>setTimeout(resolve,2000));}
+      }
     }
   }
   await Promise.all(Array.from({length:8},upload));
