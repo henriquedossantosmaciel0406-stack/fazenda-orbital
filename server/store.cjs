@@ -34,12 +34,18 @@ const commitScript=`
 local found=redis.call('HGET',KEYS[1],'stamp')
 if (found or '') ~= ARGV[1] then return 0 end
 if ARGV[1]=='' and redis.call('EXISTS',KEYS[1])==1 then return 0 end
-redis.call('HSET',KEYS[1],'stamp',ARGV[2],'data',ARGV[3])
+-- Salva a versão anterior sem guardar senhas ou sessões. Um conflito
+-- de revisão sai antes deste ponto e não altera nenhuma das versões.
+if ARGV[4]~='' then
+  redis.call('HSET',KEYS[1],'stamp',ARGV[2],'data',ARGV[3],'previousSave',ARGV[4])
+else
+  redis.call('HSET',KEYS[1],'stamp',ARGV[2],'data',ARGV[3])
+end
 return 1`;
-async function write(a,key=accountKey(a.nick)){
+async function write(a,key=accountKey(a.nick),previous=null){
   const prev=a.stamp||'',next=randomUUID(),raw=JSON.stringify({...a,stamp:next});
   if(remote){
-    if(!await redis('EVAL',commitScript,1,key,prev,next,raw))throw busy();
+    if(!await redis('EVAL',commitScript,1,key,prev,next,raw,previous?JSON.stringify(previous):''))throw busy();
   }else{
     const old=localRead(a.nick);
     if((old?.stamp||'')!==prev)throw busy();

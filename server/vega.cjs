@@ -34,7 +34,7 @@ function accountsAt(archive){
       const copy={...source};delete copy.stamp;
       return copy;
     },
-    write(account){return store.write(account,keyFor(archive,account.nick));}
+    write(account,_key,previous){return store.write(account,keyFor(archive,account.nick),previous);}
   };
 }
 module.exports={primary:accountsAt(false),archive:accountsAt(true),keyFor};

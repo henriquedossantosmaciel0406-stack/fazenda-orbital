@@ -60,6 +60,13 @@ async function verify(){
     await call('recover',newer);
     await call('login',user,401);
     assert.equal((await call('login',newer)).save.adoptedPets[0],'panda');
+    const next={...save,opId:randomUUID(),revision:1,save:{...save.save,level:10}};
+    await call('save',next);
+    await call('save',{...next,opId:randomUUID()},409);
+    await call('logout',{});
+    assert.equal((await call('login',newer)).save.level,10);
+    assert.deepEqual(JSON.parse(await redis('HGET',key,'previousSave')),{revision:1,save:save.save});
+    console.log('Cópia anterior preservada após conflito e nova sessão OK');
     console.log('Original: cadastro, sessão, versões, recuperação e novo login OK');
   }finally{await redis('DEL',key);}
 }

@@ -163,7 +163,9 @@ module.exports=async function api(req,res,route,attempt=0){
         // Uma aba antiga ainda envia as técnicas. Reembolsa só a posse já registrada.
         data.save.prestige.stars=(data.save.prestige.stars||0)+retiredStars(a.save?.prestige?.abilities);
       }
-      a.save=allowedSave(data.save,a.nick);a.lastSaveId=opId;a.revision++;await backend(req).write(a);
+      const previous=a.save==null?null:{revision:a.revision,save:a.save};
+      a.save=allowedSave(data.save,a.nick);a.lastSaveId=opId;a.revision++;
+      await backend(req).write(a,undefined,previous);
       console.info('orbital-save-confirmed',a.revision,attempt?'recovered':'direct');return send(200,{ok:true,revision:a.revision});
     }
     if(route==='logout'){a.sessions=a.sessions.filter(s=>s.hash!==key);await backend(req).write(a);cookie(req,res,'',0);return send(200,{ok:true});}
