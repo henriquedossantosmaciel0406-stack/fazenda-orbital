@@ -125,7 +125,7 @@ bindUI({
     if (session.imported) { showToast('Progresso anterior importado para a conta ' + session.nick, 'mission'); session.imported = false; }
   },
   onMultiplayer: () => openMultiplayer(),
-  onLogout: () => { location.reload(); },
+  onLogout: () => { const url=new URL(location.href);url.searchParams.set('relogin','1');location.replace(url); },
   onQuit: () => {
     save(true);void settle();
     if (document.pointerLockElement) document.exitPointerLock();

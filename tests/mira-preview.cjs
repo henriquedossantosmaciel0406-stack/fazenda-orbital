@@ -33,4 +33,4 @@ async function verify(){
     console.log('Mira: cadastro, sessão, versões, recuperação e novo login OK');
   }finally{await redis('DEL',key);}
 }
-verify().catch(e=>{console.error('Teste de perfil:',e.message);process.exitCode=1;});
+if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='orbita-colheita')verify().catch(e=>{console.error('Teste de perfil:',e.message);process.exitCode=1;});

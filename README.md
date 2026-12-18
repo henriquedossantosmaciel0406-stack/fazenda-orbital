@@ -1,3 +1,20 @@
+## Arquipélago de Mira
+
+No jogo hospedado, selecione **Mira** para criar uma fazenda online independente. O apelido aparece com `~` durante a partida. Ao entrar ou recuperar, informe o apelido sem esse símbolo. Guarde a chave de recuperação. O perfil Rick de Mira exige um convite individual no cadastro.
+
+**Original** continua usando o armazenamento anterior. Se a verificação do Blob falhar por suspensão, o jogo bloqueia acesso a esse perfil até validar leitura, escrita e revisões novamente. Não existe migração automática entre Original, Mira e Visitante. Cada um mantém o próprio progresso.
+
+- Use **M** ou **P → Mapa** para visitar uma das seis fazendas vizinhas. Também é possível atravessar as pontes laterais e do sul.
+- Em **Observatório ADM → Eventos**, ative **Freires gulosão** numa sala oficial com pelo menos dois jogadores. Durante 150 segundos, aproxime-se de uma planta comum madura de um vizinho e use **V** ou toque no aviso. A colheita dá uma unidade e deixa a planta com 55% de crescimento. A fazenda fica protegida por 18 segundos. A Ilha Cristalina e as mutações não participam.
+- Em **Observatório ADM → Prisão Orbital**, treine ou escolha um amigo para abduzir. O reator usa Espaço ou o botão. Nas sentinelas, cada luz também alterna as vizinhas. A saída de emergência continua disponível.
+- A Loja Geral vende a Mariposa-lua, o Panda do correio e o Cervo de âmbar com créditos do jogo.
+
+### Verificação
+
+Com Node.js 22.15+ ou 24+, rode `node --test tests/*.cjs` e `node build-vercel.cjs`. A prévia da branch `orbita-colheita` também exercita uma conta descartável e uma sala isolada no Redis. Os testes de sala simulam os participantes no servidor e não medem desempenho de sete navegadores.
+
+## Histórico do projeto
+
 # Fazenda Orbital
 
 Jogo de fazenda em primeira pessoa, feito em Three.js para navegador de computador.

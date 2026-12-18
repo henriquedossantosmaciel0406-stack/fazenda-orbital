@@ -47,6 +47,12 @@ export function enterCloud(result,key){
     if(restored.save===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(restored.save));
     flush();
   }else{
+    // Keep a recoverable local snapshot before replacing a divergent save.
+    const before=localStorage.getItem(key);
+    if(before&&before!==confirmed&&(result.save||revision>0)){
+      try{localStorage.setItem(key+':anterior',before);}
+      catch{message('Sem espaço para a cópia extra neste aparelho.');}
+    }
     if(result.save)localStorage.setItem(key,JSON.stringify(result.save));
     else if(revision>0)localStorage.removeItem(key);
     if(pending){

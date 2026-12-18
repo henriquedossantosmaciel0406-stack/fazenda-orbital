@@ -38,4 +38,4 @@ async function check(){
     console.log('Redis: 7 jogadores, permissão, roubo, repetição, fim e reconexão OK');
   }finally{await call(host,{op:'leave'});}
 }
-check().catch(e=>{console.error('Teste de sala:',e.message);process.exitCode=1;});
+if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='orbita-colheita')check().catch(e=>{console.error('Teste de sala:',e.message);process.exitCode=1;});

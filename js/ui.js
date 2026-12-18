@@ -588,7 +588,10 @@ export async function showLogin() {
     return {nick:r.nick,orbitalPass:r.orbitalPass===true,imported:!!r.imported};
   };
   let cloudPaused=false;
-  if(!location.search.includes('relogin')){
+  const locationUrl=new URL(location.href);
+  if(locationUrl.searchParams.has('relogin')){
+    locationUrl.searchParams.delete('relogin');history.replaceState(null,'',locationUrl);
+  }else{
     const auto=hosted?await api('session'):autoLogin();
     if(auto?.ok)return hosted?enter(auto):auto;
     cloudPaused=auto?.code==='CLOUD_PAUSED';
@@ -663,7 +666,7 @@ export async function showLogin() {
             const created=await api('register',{...data,initialSave});if(created.ok)r={...created,imported:true};else if(created.status!==409)r=created;
           }
         }else r=mode==='register'?await register(nick,pass):await login(nick,pass);
-        if(!r.ok){if(r.code==='CLOUD_PAUSED')maintenance();msg.textContent=r.error;play('error');return;}
+        if(!r.ok){if(r.code==='CLOUD_PAUSED')maintenance();msg.textContent=r.code==='CLOUD_PAUSED'?'Escolha Mira para jogar em uma fazenda separada.':r.error;play('error');return;}
         field.value='';$('authPass').value=$('authPass2').value='';
         if(!hosted)setRemember(r.nick,remember());
         box.classList.add('hidden');resolve(hosted?enter(r):r);
