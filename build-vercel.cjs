@@ -68,16 +68,24 @@ if(process.env.VERCEL_ENV==='production'){
 }
 
 if(process.env.VERCEL_ENV==='preview'){
-  const {redis}=require('./server/store.cjs');
   void (async()=>{
-    try{ console.info('Diagnóstico de salas:',await redis('PING')==='PONG'?'ok':'sem resposta'); }
-    catch(e){console.warn('Diagnóstico de salas:',e.status?e.message:e.name);}
-    try{
-      const {head,BlobNotFoundError}=await import('@vercel/blob');
-      await (await import('@vercel/blob')).get('vega/checks/availability.json',{access:'private',useCache:false}).catch(e=>{if(!(e instanceof BlobNotFoundError))throw e;});
-      console.info('Leitura do arquivo de contas disponível.');
-    await require('./server/vega.cjs').verifyStorage();
-      console.info('Gravação do arquivo disponível.');
-    }catch(e){console.warn('Diagnóstico do arquivo de contas:',e.constructor.name);}
+    const blob=await import('@vercel/blob');
+    const diagnose=async(label,fn)=>{
+      try{await fn();console.info(label,'ok');}
+      catch(e){
+        const detail=String(e.message).match(/blocked|suspended|quota|limit|forbidden|access denied|not found|unauthorized|private|public|\b[45]\d\d\b/ig);
+        console.warn(label,e.constructor.name,detail?.join(' ')||'other');
+      }
+    };
+    await diagnose('sala',()=>require('./server/store.cjs').redis('PING'));
+    await diagnose('arquivo',async()=>{await blob.list({prefix:'orbital/v1/players/',limit:1})});
+    await diagnose('leitura',async()=>{
+      const sample=await blob.list({prefix:'orbital/v1/players/',limit:1});
+      if(sample.blobs.length){
+        const r=await blob.get(sample.blobs[0].pathname,{access:'private',useCache:false});
+        if(!r?.stream)throw Error('not found');await r.stream.cancel();
+      }else console.info('Arquivo sem registros.');
+    });
+    await diagnose('persistencia',()=>require('./server/vega.cjs').verifyStorage());
   })();
 }
