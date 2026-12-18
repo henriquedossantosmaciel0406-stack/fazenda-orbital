@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {spawnSync}=require('node:child_process');
-for(const file of ['js/sky-art.js','js/scenery.js','js/mischief.js','js/player.js','js/observatory-art.js','js/atlas.js','js/districts.js','js/observatory.js','js/botany.js','js/config.js','js/woodland.js','js/world.js','js/garden-sprites.js','js/pixel-sprites.js',
+for(const file of ['js/landmarks.js','js/harbor.js','js/landscape-paint.js','js/freires.js','js/sky-art.js','js/scenery.js','js/mischief.js','js/player.js','js/observatory-art.js','js/atlas.js','js/districts.js','js/observatory.js','js/botany.js','js/config.js','js/woodland.js','js/world.js','js/garden-sprites.js','js/pixel-sprites.js',
   'js/actors.js','js/companions.js','js/dragon.js','js/pet-studio.js',
   'js/prison-flight.js','js/orbital-prison.js','js/vortex-eye.js','js/main.js','js/net.js','js/ui.js','js/state.js','js/http-relay.js','js/relay.js','js/cloud.js','js/game.js','js/motion-link.js','js/event-showcase.js','js/events.js','js/audio.js','js/effects.js','js/event-signatures.js','js/farm-pranks.js']){
   const check=spawnSync(process.execPath,['--input-type=module','--check'],{input:fs.readFileSync(path.join(__dirname,file),'utf8'),encoding:'utf8'});
@@ -68,6 +68,8 @@ if(process.env.VERCEL_ENV==='production'){
 }
 
 if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='orbita-colheita'){
-  const result=spawnSync(process.execPath,['tests/sala-preview.cjs'],{stdio:'inherit',timeout:60000});
-  if(result.status!==0)throw Error('Teste de sala falhou.');
+  for(const file of ['tests/mira-preview.cjs','tests/sala-preview.cjs']){
+  const result=spawnSync(process.execPath,[file],{stdio:'inherit',timeout:60000});
+  if(result.status!==0)throw Error('Falha no teste '+file);
+  }
 }

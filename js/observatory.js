@@ -153,7 +153,7 @@ export function showObservatory(back){
         box.append(hours);
       }
       if(index===2){
-        const raid=card('Freires gulosão',room.official?'Por 150 s, aproxime-se de uma planta comum madura de um vizinho e use G ou toque no aviso. A planta volta a 55%. Proteção de 18 s após cada roubo.':'Crie uma sala no servidor oficial e convide um amigo para liberar o evento.');
+        const raid=card('Freires gulosão',room.official?'Por 150 s, aproxime-se de uma planta comum madura de um vizinho e use V ou toque no aviso. A planta volta a 55%. Proteção de 18 s após cada roubo.':'Crie uma sala no servidor oficial e convide um amigo para liberar o evento.');
         raid.classList.add('freires-card');
         const go=command(room.freires?'Encerrar agora':'Abrir a temporada',()=>run(room.freires?'freires-stop':'freires',room.freires?'Evento encerrado':'Freires gulosão'));
         go.disabled=busy||!room.official||(!room.freires&&!players.length);
@@ -239,7 +239,7 @@ export function showObservatory(back){
     }else if(index===5){
       const player=players.find(p=>p.id===playerId);
       if(!player)playerId='';
-      const cell=card('Treino do Rick','Jogue a missão inteira ou treine o último trecho. O treino acontece só na sua tela.');
+      const cell=card('Treino do Rick','Sete etapas em quatro minutos. Contenção, reator, circuito, sentinelas, memória, autorização e fuga de drone.');
       const preview=flight=>{
         if(busy||!active())return;
         const result=testPrison(flight);

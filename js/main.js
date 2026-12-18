@@ -1,3 +1,4 @@
+import {skyGardens} from './landmarks.js';
 import {settle} from './cloud.js';
 import {renderPrison} from './orbital-prison.js';
 import {renderPrankShot} from './farm-pranks.js';
@@ -59,6 +60,7 @@ const skipMerge = o => underDynamic(o) || o.material === world.gateMat || o.user
 scene.children.slice().forEach(g => { if (g.isGroup && !dynamic.has(g) && !(world.overlays && world.overlays.includes(g))) mergeGroupStatic(g, skipMerge); });
 scene.traverse(o => { if (o.userData.animated || o.isLight || o === world.sun.target || dynamic.has(o)) return; o.matrixAutoUpdate = false; o.updateMatrix(); });
 
+const driftGardens=skyGardens(scene);
 const player = createPlayer(camera, renderer.domElement);
 scene.add(camera);
 initGame(scene, camera, world);
@@ -71,7 +73,7 @@ initSignatureScenes(scene,camera,world);
 // ---------- Qualidade e resolucao dinamica ----------
 const profiles = {
   baixa: {pixels:0.75, mobile:0.75, shadow:0, stars:80, planet:false},
-  media: {pixels:1.25, mobile:1.15, shadow:1024, stars:280, planet:true},
+  media: {pixels:1.4, mobile:1.25, shadow:1536, stars:280, planet:true},
   alta: {pixels:2, mobile:1.65, shadow:2048, stars:500, planet:true}
 };
 const profile = () => profiles[state.settings.quality] || profiles.media;
@@ -79,7 +81,7 @@ let resScale = 1; // multiplicador automatico (0.5 a 1)
 function applyResolution() {
   const preset = profile();
   const cap = matchMedia('(pointer: coarse)').matches ? preset.mobile : preset.pixels;
-  renderer.setPixelRatio(Math.max(0.5, Math.min(dprNative * (state.settings.quality==='alta'?1.35:1),cap) * resScale));
+  renderer.setPixelRatio(Math.max(0.5, Math.min(dprNative * (state.settings.quality==='alta'?1.5:state.settings.quality==='media'?1.12:1),cap) * resScale));
   renderer.setSize(innerWidth, innerHeight);
 }
 function applyQuality() {
@@ -162,6 +164,7 @@ renderer.setAnimationLoop(() => {
   // O estúdio tem sua própria cena. Mantenha a rede ativa e evite renderizar
   // a fazenda inteira atrás da prévia ou do menu de entrada.
   if(!state.prisonActive && (state.mode==='menu'||modalId()==='studio'))return;
+  driftGardens(clock.elapsedTime,state.settings.quality);
   updateVortex(dt);
   updateEventShowcase(dt,renderer);
   updateSignatureScenes(dt);
@@ -174,8 +177,9 @@ renderer.setAnimationLoop(() => {
   adjustTimer += dt;
   if (adjustTimer >= 2 && warmup <= 0) {
     adjustTimer = 0;
-    if (ema > 24 && resScale > 0.7) { resScale = Math.max(0.7, resScale - 0.1); applyResolution(); goodChecks = 0; }
-    else if (ema < 18) { if (++goodChecks >= 4 && resScale < 1) { resScale = Math.min(1, resScale + 0.1); applyResolution(); goodChecks = 0; } }
+    const floor=state.settings.quality==='alta'?.84:.7;
+    if (ema > 27 && resScale > floor) { resScale = Math.max(floor, resScale - 0.1); applyResolution(); goodChecks = 0; }
+    else if (ema < 20) { if (++goodChecks >= 4 && resScale < 1) { resScale = Math.min(1, resScale + 0.1); applyResolution(); goodChecks = 0; } }
     else goodChecks = 0;
   }
 });

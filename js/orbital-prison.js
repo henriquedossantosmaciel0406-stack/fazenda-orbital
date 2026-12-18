@@ -240,11 +240,11 @@ function enterStation(m){
   startQTE(m);
 }
 function heading(m,title,desc){
-  m.panel.replaceChildren(node('div','SETOR 07  /  '+String(m.step+1).padStart(2,'0')+' DE 04','color:#78c5d6;font-size:11px;letter-spacing:.16em;margin-bottom:6px;'),node('strong',title,'font-size:20px;'),node('p',desc,'margin:8px 0;color:#b9cfda;line-height:1.45;'));
+  m.panel.replaceChildren(node('div','SETOR 07  /  '+String(({qte:m.finalQte?6:1,pulse:2,circuit:3,grid:4,memory:5})[m.mode]||1).padStart(2,'0')+' DE 07','color:#78c5d6;font-size:11px;letter-spacing:.16em;margin-bottom:6px;'),node('strong',title,'font-size:20px;'),node('p',desc,'margin:8px 0;color:#b9cfda;line-height:1.45;'));
 }
 function seq(n,allowed){const a=[];for(let i=0;i<n;i++){let v=allowed[rnd(allowed.length)];while(v===a[i-1]&&allowed.length>1)v=allowed[rnd(allowed.length)];a.push(v);}return a;}
 function startQTE(m,final=false){
-  m.mode='qte';m.finalQte=final;m.qSeq=seq(final?9:6,keys);m.qIndex=0;m.qWindow=final?1.22:1.7;m.qStart=m.gameTime;m.qLimit=m.qStart+m.qWindow;m.qRetryUntil=0;
+  m.mode='qte';m.finalQte=final;m.qSeq=seq(final?11:7,keys);m.qIndex=0;m.qWindow=final?1.17:1.55;m.qStart=m.gameTime;m.qLimit=m.qStart+m.qWindow;m.qRetryUntil=0;
   drawQTE(m);
 }
 function drawQTE(m,note=''){
@@ -268,8 +268,65 @@ function qteInput(key){
   const m=mission;if(!m||m.phase!=='quest'||m.mode!=='qte'||m.qRetryUntil)return;
   if(m.gameTime>m.qLimit||m.qSeq[m.qIndex]!==key){qteFail(m);return;}
   m.qIndex++;play('prisonPass');
-  if(m.qIndex>=m.qSeq.length){advance(m);return;}
+  if(m.qIndex>=m.qSeq.length){if(m.finalQte)advance(m);else startPulse(m);return;}
   m.qWindow=Math.max(m.finalQte?.78:1.05,m.qWindow-.065);m.qStart=m.gameTime;m.qLimit=m.qStart+m.qWindow;drawQTE(m);
+}
+function startPulse(m){
+  m.mode='pulse';m.hits=0;m.misses=0;
+  heading(m,'Estabilizar o reator','Trave o pulso três vezes na faixa verde. Use Espaço ou o botão.');
+  const rail=node('div');rail.className='pulse-rail';
+  const goal=node('i'),pointer=node('b');rail.append(goal,pointer);
+  const hit=button('Travar pulso',()=>pulseInput(m));
+  const status=node('p','0 / 3 · Aguardando o primeiro pulso');
+  m.panel.append(rail,hit,status);m.pulse={goal,pointer,status};
+  nextPulse(m);
+}
+function nextPulse(m){
+  m.phaseStart=m.gameTime;
+  const width=m.width=Math.min(.42,.25-.044*m.hits+.035*m.misses);
+  m.center=width/2+.09+Math.random()*(.82-width);
+  m.pulse.goal.style.left=(m.center-width/2)*100+'%';
+  m.pulse.goal.style.width=width*100+'%';
+  screen(m,0,'PULSO',m.hits+' / 3',m.hits/3);
+}
+function pulsePosition(m){
+  return 1-Math.abs(1-((m.gameTime-m.phaseStart)*(.78+m.hits*.21))%2);
+}
+function pulseInput(m){
+  if(m!==mission||m.mode!=='pulse')return;
+  const pass=Math.abs(pulsePosition(m)-m.center)<=m.width/2;
+  if(pass){play('prisonPass');m.misses=0;if(++m.hits===3){advance(m);return;}}
+  else{play('prisonFail');m.mistakes++;m.misses++;}
+  m.pulse.status.textContent=m.hits+' / 3 · '+(pass?'Frequência estável':'Fora da faixa. Tente de novo.');
+  nextPulse(m);
+}
+function startGrid(m){
+  m.mode='grid';
+  // A scramble consists only of reversible legal moves.
+  const masks=[3,7,14,28,24];
+  let moves=1+rnd(31),lit=0;
+  masks.forEach((mask,i)=>{if(moves&(1<<i))lit^=mask;});
+  if(!lit){moves=5;lit=13;}
+  heading(m,'Desligar as sentinelas','Apague as cinco luzes. Cada toque inverte a luz escolhida e as vizinhas imediatas.');
+  const line=node('div');line.className='sentinels';
+  const hint=node('p','');
+  const draw=()=>{
+    line.replaceChildren();
+    masks.forEach((mask,i)=>{
+      const on=!!(lit&(1<<i));
+      const b=button((on?'◉':'○')+' '+(i+1),()=>{
+        if(m!==mission||m.mode!=='grid')return;
+        lit^=mask;moves^=1<<i;hint.textContent='';play('click');
+        if(!lit){play('prisonPass');advance(m);}else draw();
+      });
+      b.setAttribute('aria-pressed',String(on));line.append(b);
+    });
+    screen(m,1,'SENTINELAS',lit.toString(2).padStart(5,'0'),1-lit.toString(2).split('1').length/6);
+  };
+  m.panel.append(line,button('Pedir pista',()=>{
+    if(!moves)return;
+    hint.textContent='Inverta a luz '+(1+Math.log2(moves&-moves))+' agora.';
+  },true),hint);draw();
 }
 // Roteamento visível: cada peça tem duas portas. O caminho sempre é solucionável.
 const route=[{cell:3,ports:[3,0]},{cell:0,ports:[2,1]},{cell:1,ports:[3,2]},{cell:4,ports:[0,1]},{cell:5,ports:[3,1]}];
@@ -294,7 +351,7 @@ function drawCircuit(m,note=''){
     const b=button('',()=>{
       if(mission!==m||m.mode!=='circuit')return;
       m.rot[i]=(m.rot[i]+1)%4;m.cMoves++;m.hintIndex=-1;play('click');
-      if(progress(m)===route.length){play('prisonPass');advance(m);}else drawCircuit(m);
+      if(progress(m)===route.length){play('prisonPass');startGrid(m);}else drawCircuit(m);
     },i>=count);
     b.style.cssText+=';position:relative;padding:4px 8px;height:56px;font-size:37px;line-height:1;border-color:'+(i===m.hintIndex?'#ffd486':i<count?'#7de6c5':'#456177')+';color:'+(i<count?'#91ffd4':'#aac9de')+';background:'+(i<count?'#164b43':'#182d42');
     b.textContent=portGlyph[portsAt(i,m.rot[i])];
@@ -383,6 +440,9 @@ export function cancelPrison(){pendingUntil=0;finish(false);nextOffer=0;return {
 addEventListener('keydown',e=>{
   if(!mission)return;
   if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish(false);return;}
+  if(mission.mode==='pulse'&&e.code==='Space'){
+    e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)pulseInput(mission);return;
+  }
   if(mission.phase==='flight'&&['KeyA','KeyD','ArrowLeft','ArrowRight','Space'].includes(e.code)){
     e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)flightInput(mission,e.code);return;
   }
@@ -437,6 +497,7 @@ function frame(renderer,aspect){
       m.door.position.y=Math.min(5.1,t*2);
       m.tunnelGlow.material.uniforms.time.value=t;
     }
+    else if(m.mode==='pulse'){m.pulse.pointer.style.left=pulsePosition(m)*100+'%';}
     else if(m.mode==='qte'){
       if(m.qRetryUntil){if(m.gameTime>=m.qRetryUntil){m.qRetryUntil=0;m.qStart=m.gameTime;m.qLimit=m.qStart+m.qWindow;drawQTE(m);}}
       else if(m.gameTime>m.qLimit)qteFail(m);

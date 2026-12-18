@@ -11,13 +11,13 @@ import {canLevel,CANS} from './gear.js';
 import {varySpecimen} from './botany.js';
 import { waterJet } from './water.js';
 // Multiplayer por codigo: um jogador cria a sala (host), os amigos entram pelo codigo.
-// Cada jogador joga na propria fazenda; as fazendas dos outros aparecem em terrenos vizinhos (somente visualizacao).
+// Cada jogador joga na propria fazenda; as fazendas dos outros aparecem em terrenos vizinhos (colheita compartilhada durante Freires gulosão).
 // Transporte: WebRTC (PeerJS) por padrao; com ?net=local usa BroadcastChannel (duas abas do mesmo navegador, para testes).
 import { relayAddress, fixedRelay, setRelayAddress, connectRelay } from './relay.js';
 import * as THREE from 'three';
 import { state, bus, save, stockFree, HOTBAR, hasOrbitalPass } from './state.js';
 import { CONFIG } from './config.js';
-import { geo, mat, glow, makeLabel, createStructureModel, applyStructureLevel, animateStructure } from './world.js';
+import { bedMaterial, geo, mat, glow, makeLabel, createStructureModel, applyStructureLevel, animateStructure } from './world.js';
 import { addOutline } from './toon.js';
 import { vcMat } from './optimize.js';
 import { plotGeometry, cropGeometry, treeGeometry, receiveDragonBreath } from './game.js';
@@ -28,12 +28,14 @@ import { applyPest, applyWorldCommand, restoreEventVisuals } from './events.js';
 const PREFIX = 'fazorb-v2-', MAX_REMOTE = 6;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 // Deslocamento das fazendas dos outros jogadores (a cidade e a estrada ficam compartilhadas)
-const SLOT_OFFSET = [{ x: 245, z: 0 }, { x: 0, z: 345 }, { x: 245, z: 345 }, { x: -245, z: 0 }, { x: -245, z: 345 }];
+import {slots as SLOT_OFFSET,onBridge,offsetAt,localOffset,locate} from './harbor.js';
+import {pier} from './landmarks.js';
+import {setNeighbors} from './atlas.js';
 const FARM_RECT = { x0: -104, x1: -4, z0: -104, z1: 18 };
 const LOCAL = new URLSearchParams(location.search).get('net') === 'local';
 
 let scene, camera, world, nickOf = () => 'Jogador';
-const N = { mode: 'solo', code: null, tr: null, myId: null, remotes: new Map(), tPos: 0, tFarm: 0, tSync: 0, tCull: 0, last: { x: 0, z: 0, r: 0 }, poseSeq: 0, clock: 0 };
+const N = { mode: 'solo', code: null, tr: null, myId: null, remotes: new Map(), tPos: 0, tFarm: 0, tSync: 0, tCull: 0, last: { x: 0, z: 0, r: 0 }, poseSeq: Date.now()*100, clock: 0 };
 
 const rid = () => Math.random().toString(36).slice(2, 8);
 const inFarm = (x, z) => x > FARM_RECT.x0 && x < FARM_RECT.x1 && z > FARM_RECT.z0 && z < FARM_RECT.z1;
@@ -175,24 +177,25 @@ function disposeTree(obj) {
 
 function makeFarmView(nick, off) {
   const root = new THREE.Group(); root.position.set(off.x, 0, off.z);
-  const soil = new THREE.Mesh(geo('box', 40, 0.2, 44), mat(0x8B5E3C)); soil.position.set(-32, 0.1, -24.5); soil.receiveShadow = true;
+  const soil = new THREE.Mesh(geo('box', 40, 0.2, 44), bedMaterial(0x8B5E3C)); soil.position.set(-32, 0.1, -24.5); soil.receiveShadow = true;
   const land=new THREE.Mesh(geo('box',100,5,122),mat(0x83C878));
   land.position.set(-54,-2.51,-43);land.receiveShadow=true;root.add(land,soil);
   const island=new THREE.Mesh(geo('cyl',CONFIG.island.radius,CONFIG.island.radius-4,6,32),mat(0x78C7B0));
-  island.position.set(CONFIG.island.x,-3,CONFIG.island.z);island.visible=false;root.add(island);
+  locate(off,island,CONFIG.island.x,CONFIG.island.z);island.position.y=-3;island.visible=false;root.add(island);
   const label = makeLabel('FAZENDA DE ' + nick.toUpperCase(), '#FFD166', 8, 1.1); label.position.set(-32, 5, 1.5); root.add(label);
   const plotsG = new THREE.Group(), treesG = new THREE.Group(), structG = new THREE.Group();
   root.add(plotsG, treesG, structG);
+  const gate=pier(root,off);
   scene.add(root);
-  return { root, land, soil, rank:0, island, label, plotsG, treesG, structG, plots: new Map(), structs: new Map(), treeSig: '' };
+  return { root, gate, land, soil, rank:0, island, label, plotsG, treesG, structG, plots: new Map(), structs: new Map(), treeSig: '' };
 }
 
 function applySnapshot(r, s) {
-  const f = r.farm;
+  const f = r.farm,off=SLOT_OFFSET[r.slot];
   const rank=Number.isSafeInteger(s.rank)&&s.rank>0?s.rank:0;
   if(f.rank!==rank){
     const planet=planetAt(rank);
-    f.land.material=mat(planet.land);f.soil.material=mat(planet.soil);
+    f.land.material=mat(planet.land);f.soil.material=bedMaterial(planet.soil);
     if(f.garden){f.root.remove(f.garden);disposeTree(f.garden);}
     f.garden=planetGarden(rank);f.root.add(f.garden);f.rank=rank;
   }
@@ -203,7 +206,7 @@ function applySnapshot(r, s) {
     seen.add(id);
     let p = f.plots.get(id);
     if (!p) {
-      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const g = new THREE.Group(); locate(off,g,x,z);
       const soil = new THREE.Mesh(plotGeometry(kind === 2 ? 'island' : kind ? 'tower' : 'farm'), vcMat); soil.receiveShadow = true; addOutline(soil, 0.05);
       const plant = new THREE.Group(); plant.position.y = 0.4;
       g.add(soil, plant); f.plotsG.add(g);
@@ -228,7 +231,7 @@ function applySnapshot(r, s) {
       if (!CONFIG.trees[type]) continue;
       const geom = treeGeometry(type, frac, fruits);
       if (!geom) continue;
-      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const g = new THREE.Group(); locate(off,g,x,z);
       const m = new THREE.Mesh(geom, vcMat); m.castShadow = true; varySpecimen(m,x,z); g.add(m); addOutline(m);
       f.treesG.add(g);
     }
@@ -241,7 +244,7 @@ function applySnapshot(r, s) {
     sseen.add(key);
     if (f.structs.has(key)) continue;
     const g = createStructureModel(type);
-    g.position.set(x, 0, z); applyStructureLevel(g, level);
+    locate(off,g,x,z); applyStructureLevel(g, level);
     g.scale.setScalar(g.userData.baseScale || 1);
     f.structG.add(g); f.structs.set(key, g);
   }
@@ -266,8 +269,8 @@ function addRemote(id, nick) {
 function removeRemote(id) {
   const r = N.remotes.get(id);
   if (!r) return;
-  const off=SLOT_OFFSET[r.slot];
-  if (onParcel(camera.position.x-off.x,camera.position.z-off.z,r.farm.island.visible)) camera.position.set(-32,1.7,0);
+  const dock=SLOT_OFFSET[r.slot],off=offsetAt(dock,camera.position.x,camera.position.z);
+  if (onBridge(dock,camera.position.x,camera.position.z)||onParcel(camera.position.x-off.x,camera.position.z-off.z,off===dock.island&&r.farm.island.visible)) camera.position.set(-32,1.7,0);
   refundPending(id);
   r.pet.remove(); scene.remove(r.avatar, r.farm.root);
   disposeTree(r.avatar); disposeTree(r.farm.root);
@@ -363,13 +366,13 @@ function handle(fromId, m) {
     if(['rick','~rick'].includes(r.nick?.toLowerCase())&&Number.isFinite(m.x)&&Number.isFinite(m.z)){
       const target=m.farm===N.myId?null:m.farm?N.remotes.get(m.farm):r;
       if(m.farm&&m.farm!==N.myId&&!target)return;
-      const off=target?SLOT_OFFSET[target.slot]:{x:0,z:0};
+      const off=target?localOffset(SLOT_OFFSET[target.slot],m.z):{x:0,z:0};
       r.pet.breathe(m.x+off.x,m.z+off.z);
     }
     return;
   }
   if (m.t === 'spray') {
-    const off=SLOT_OFFSET[r.slot];
+    const off=localOffset(SLOT_OFFSET[r.slot],m.z);
     if ([m.x,m.y,m.z,m.tx,m.ty,m.tz].every(Number.isFinite)) waterJet(m.x+off.x,m.y,m.z+off.z,m.tx+off.x,m.ty,m.tz+off.z,m.type);
     return;
   }
@@ -380,7 +383,7 @@ function handle(fromId, m) {
     }
     r.farmId=m.farm;
     const owner = m.farm ? N.remotes.get(m.farm) : null;
-    const off = owner ? SLOT_OFFSET[owner.slot] : null;
+    const off = owner ? localOffset(SLOT_OFFSET[owner.slot],m.z) : null;
     const level=Number.isInteger(m.can)&&m.can>=1&&m.can<=CANS.length?m.can:0;
     if(level!==(r.canLevel||0)){
       const arm=r.avatar.userData.pose.arms[1];
@@ -498,7 +501,7 @@ export function visit(id, where) {
   const r = N.remotes.get(id);
   if (!r) return;
   if (where === 'farm') { const o = SLOT_OFFSET[r.slot]; camera.position.set(o.x - 32, 1.7, o.z + 6); }
-  else if (where === 'island') {const o=SLOT_OFFSET[r.slot];camera.position.set(o.x+CONFIG.island.x,1.7,o.z+CONFIG.island.z+12);}
+  else if (where === 'island') {const o=SLOT_OFFSET[r.slot].island;camera.position.set(o.x+CONFIG.island.x,1.7,o.z+CONFIG.island.z+12);}
   else camera.position.set(r.pos.x, 1.7, r.pos.z + 3.5);
   const target=camera.position;
   if(!world.isWalkable(target.x,target.z)){
@@ -584,10 +587,13 @@ export async function joinRoom(code,resume=null) {
     try {
       await new Promise((resolve,reject)=>{
         N.admission={resolve,reject};
-        timer=setTimeout(()=>reject(new Error('O anfitrião não confirmou sua entrada.')),9000);
+        // A retry coaxes a fresh snapshot if the first hello was lost.
+        const retry=setInterval(()=>{if(N.admission)N.tr.sendHost({...hello(),resync:true});},3200);
+        N.admission.retry=retry;
+        timer=setTimeout(()=>reject(new Error('O anfitrião não confirmou sua entrada.')),18000);
         N.tr.sendHost({...hello(),resync:!!N.tr.resumed});
       });
-    } finally { clearTimeout(timer); N.admission=null; }
+    } finally { clearTimeout(timer); clearInterval(N.admission?.retry); N.admission=null; }
     N.tPos = 0; N.forcePose=true;
     sendFarm();
     rememberRoom();
@@ -605,7 +611,7 @@ export function leave(silent) {
   N.admission?.reject(new Error('Conexão encerrada antes de entrar na sala.'));
   try { send({ t: 'bye', id: N.myId }); } catch (e) { /* ignora */ }
   N.mode = 'solo';
-  if ([...N.remotes.values()].some(r=>{const o=SLOT_OFFSET[r.slot];return onParcel(camera.position.x-o.x,camera.position.z-o.z,r.farm.island.visible);})) visit(null,'home');
+  if ([...N.remotes.values()].some(r=>{const dock=SLOT_OFFSET[r.slot],o=offsetAt(dock,camera.position.x,camera.position.z);return onBridge(dock,camera.position.x,camera.position.z)||onParcel(camera.position.x-o.x,camera.position.z-o.z,o===dock.island&&r.farm.island.visible);})) visit(null,'home');
   try { N.tr && N.tr.close(); } catch (e) { /* ignora */ }
   for (const id of [...N.remotes.keys()]) refundPending(id);
   for (const id of [...N.remotes.keys()]) { const r = N.remotes.get(id); r.pet.remove(); scene.remove(r.avatar, r.farm.root); disposeTree(r.avatar); disposeTree(r.farm.root); N.remotes.delete(id); }
@@ -784,7 +790,7 @@ export function openMultiplayer() {
         if(hosted&&!visiting)body.append(el('p','hint',N.code.startsWith('1')?'Sala em conexão direta · reserva do Upstash':'Sala no Upstash · servidor padrão'));
         const list = el('div', 'list');
         list.append(row({ title: nickOf() + ' (você)', desc: N.mode === 'host' ? 'Anfitrião · Nível ' + state.level : 'Nível ' + state.level, tag: 'FAZENDA 1', tagCls: 'gold' }));
-        for (const r of N.remotes.values()) list.append(row({ title: r.nick, desc: 'Nível ' + (r.lvl || 1) + '  |  Fazenda a ' + (r.slot === 1 ? 'sul' : 'leste') + (r.slot === 2 ? ' (sudeste)' : '') + ' da cidade', tag: 'FAZENDA ' + (r.slot + 2), buttons: [
+        for (const r of N.remotes.values()) list.append(row({ title: r.nick, desc: 'Nível ' + (r.lvl || 1) + '  |  Fazenda a ' + SLOT_OFFSET[r.slot].name, tag: 'FAZENDA ' + (r.slot + 2), buttons: [
           { label: 'Dar presente', onClick: () => { openGift(r.id); return 'keep'; } },
           { label: 'Ver fazenda', onClick: () => { visit(r.id, 'farm'); return 'close'; } },
           ...(r.farm.island.visible ? [{label:'Ver ilha',onClick:()=>{visit(r.id,'island');return 'close';}}] : []),
@@ -806,11 +812,23 @@ export function initNet(sceneRef, cameraRef, getNick, worldRef) {
   scene = sceneRef; camera = cameraRef; nickOf = getNick;
   world = worldRef;
   raid=freires(N,camera,SLOT_OFFSET,sendFarm);
+  setNeighbors(()=>Array.from(N.remotes.values(),r=>{
+    const dock=SLOT_OFFSET[r.slot];
+    return {name:r.nick,x:dock.x-32,z:dock.z-24,dock,visit:()=>visit(r.id,'farm')};
+  }));
+  const surface=world.surfaceY;
+  world.surfaceY=(x,z)=>{
+    for(const r of N.remotes.values()){
+      const o=SLOT_OFFSET[r.slot];
+      if(inFarm(x-o.x,z-o.z))return surface(x-o.x,z-o.z);
+    }
+    return surface(x,z);
+  };
   const zoneAt=world.zoneAt;
   world.zoneAt=(x,z)=>{
     for(const r of N.remotes.values()){
-      const off=SLOT_OFFSET[r.slot], px=x-off.x,pz=z-off.z;
-      if(onParcel(px,pz,r.farm.island.visible)) return (onIsland(px,pz)?'ILHA DE ':'FAZENDA DE ')+r.nick.toUpperCase();
+      const off=offsetAt(SLOT_OFFSET[r.slot],x,z), px=x-off.x,pz=z-off.z;
+      if(onParcel(px,pz,off===SLOT_OFFSET[r.slot].island&&r.farm.island.visible)) return (onIsland(px,pz)?'ILHA DE ':'FAZENDA DE ')+r.nick.toUpperCase();
     }
     return zoneAt(x,z);
   };
@@ -818,9 +836,10 @@ export function initNet(sceneRef, cameraRef, getNick, worldRef) {
   world.isWalkable = (x,z) => {
     if (walkable(x,z)) return true;
     for (const r of N.remotes.values()) {
-      const off=SLOT_OFFSET[r.slot];
+      const dock=SLOT_OFFSET[r.slot],off=offsetAt(dock,x,z);
+      if(onBridge(dock,x,z))return true;
       const px=x-off.x,pz=z-off.z;
-      if(!onParcel(px,pz,r.farm.island.visible)) continue;
+      if(!onParcel(px,pz,off===SLOT_OFFSET[r.slot].island&&r.farm.island.visible)) continue;
       if(r.snap?.t.some(([,tx,tz])=>Math.hypot(px-tx,pz-tz)<0.85)) return false;
       if(r.snap?.s.some(([key,sx,sz])=>Math.hypot(px-sx,pz-sz)<CONFIG.structures[key].radius*0.6+0.3)) return false;
       return true;
@@ -829,8 +848,8 @@ export function initNet(sceneRef, cameraRef, getNick, worldRef) {
   };
   world.dragonBreathTarget=(x,z)=>{
     for(const r of N.remotes.values()){
-      const off=SLOT_OFFSET[r.slot],px=x-off.x,pz=z-off.z;
-      const rows=(r.snap?.p||[]).filter(p=>p[1]&&p[3]!=='dragonfire'&&typeof p[8]==='string'&&Math.hypot(p[5]-px,p[6]-pz)<=6).sort((a,b)=>Math.hypot(a[5]-px,a[6]-pz)-Math.hypot(b[5]-px,b[6]-pz)).slice(0,32);
+      const off=offsetAt(SLOT_OFFSET[r.slot],x,z),px=x-off.x,pz=z-off.z;
+      const rows=(r.snap?.p||[]).filter(p=>localOffset(SLOT_OFFSET[r.slot],p[6])===off&&p[1]&&p[3]!=='dragonfire'&&typeof p[8]==='string'&&Math.hypot(p[5]-px,p[6]-pz)<=6).sort((a,b)=>Math.hypot(a[5]-px,a[6]-pz)-Math.hypot(b[5]-px,b[6]-pz)).slice(0,32);
       if(!rows.length)continue;
       return {id:r.id,nick:r.nick,room:N.code,x:rows[0][5]+off.x,z:rows[0][6]+off.z,localX:rows[0][5],localZ:rows[0][6],plots:rows.map(p=>[p[0],p[1],p[8]])};
     }
@@ -865,8 +884,8 @@ export function updateNet(dt) {
   if (N.tPos <= 0) {
     let x = camera.position.x, z = camera.position.z, farm = onParcel(x,z,state.islandUnlocked) ? N.myId : null;
     for (const remote of N.remotes.values()) {
-      const off = SLOT_OFFSET[remote.slot];
-      if (!onParcel(x-off.x,z-off.z,remote.farm.island.visible)) continue;
+      const off = offsetAt(SLOT_OFFSET[remote.slot],x,z);
+      if (!onParcel(x-off.x,z-off.z,off===SLOT_OFFSET[remote.slot].island&&remote.farm.island.visible)) continue;
       x -= off.x; z -= off.z; farm = remote.id; break;
     }
     camera.getWorldDirection(tmpDir);
@@ -915,13 +934,18 @@ export function updateNet(dt) {
     const turn=r.yaw+Math.PI-r.avatar.rotation.y;
     r.avatar.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*k;
 
+    r.farm.gate.rotation.z=N.clock*.78+r.slot;
     if (r.farm.root.visible) for (const g of r.farm.structs.values()) animateStructure(g, N.clock, dt);
 
   }
   N.tCull -= dt;
   if (N.tCull <= 0) {
     N.tCull = 0.7;
-    for (const r of N.remotes.values()) { const o = SLOT_OFFSET[r.slot]; const x=camera.position.x-o.x,z=camera.position.z-o.z;
-      r.farm.root.visible = Math.hypot(x+54,z+43)<160 || (r.farm.island.visible && Math.hypot(x-CONFIG.island.x,z-CONFIG.island.z)<140); }
+    for (const r of N.remotes.values()) { const o=SLOT_OFFSET[r.slot];
+      const d=Math.hypot(camera.position.x-o.cx,camera.position.z-o.cz);
+      const near=d<(state.settings.quality==='baixa'?115:185)||offsetAt(o,camera.position.x,camera.position.z)===o.island;
+      r.farm.plotsG.visible=r.farm.treesG.visible=r.farm.structG.visible=near;
+      if(r.farm.garden)r.farm.garden.visible=near;
+    }
   }
 }

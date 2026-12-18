@@ -1,6 +1,21 @@
 import {gardenSprites} from './garden-sprites.js';
 // Rasteriza uma vez por ícone, na mesma grade para mochila, loja e HUD.
 const cache=new Map();
+// Mirrored 20 px portraits for the three Mira companions.
+const portraits={
+  'pet-moth':['..a....y..','.amm..y...','ammma..d..','amaay..d..','ammamm.ddd','.ammmpplll','..aaapplll','...applddl','..apppldwl','.apyypllll','..apppllyl','...aaadddd','.....d.yy.'],
+  'pet-panda':['..ddd.....','.dwwwd....','.dwddddd..','.dwdroord.','..droooood','.dooowwooo','droowwwwoo','drowdddwwo','drwwdwdwww','.dwwdddwww','..dwwwwwdd','...dwwwddd','....ddddd.'],
+  'pet-deer':['...a..y...','.y.y.y....','..yyy.....','....y....y','ddd.y..ddd','dooddydoor','.dwodoryoo','..droorooy','..drowddoo','..drowdwow','...drowwww','....drwwdd','.....dwwdd','......dddd']
+};
+function portrait(rows){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=20;
+  const ctx=canvas.getContext('2d');
+  const palette={a:'#3e3576',m:'#69ebdf',y:'#ffce53',d:'#25213d',p:'#e58ae3',l:'#ae98ff',w:'#fff2d9',r:'#a44235',o:'#ea8552'};
+  rows.forEach((row,y)=>[...row].forEach((v,x)=>{
+    if(v==='.')return;ctx.fillStyle=palette[v];ctx.fillRect(x,y+3,1,1);ctx.fillRect(19-x,y+3,1,1);
+  }));
+  return canvas.toDataURL();
+}
 export function setSprite(img,path){
   img.dataset.spritePath=path;
   let job=cache.get(path);
@@ -29,7 +44,7 @@ export function setSprite(img,path){
         ctx.putImageData(image,0,0);resolve(canvas.toDataURL());
       };
       const id=path.split('/').pop().split('.')[0];
-      source.src=Object.hasOwn(gardenSprites,id)?'data:image/png;base64,'+gardenSprites[id]:path;
+      source.src=Object.hasOwn(portraits,id)?portrait(portraits[id]):Object.hasOwn(gardenSprites,id)?'data:image/png;base64,'+gardenSprites[id]:path;
     });
     cache.set(path,job);
   }

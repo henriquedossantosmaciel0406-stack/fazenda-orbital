@@ -101,7 +101,8 @@ export async function connectHttpRoom(op,code,handlers,resume=null){
       if(!alone&&queue.some(p=>p.msg.t==='pos'))delay=Math.min(delay,Math.max(0,lastPoll+180-performance.now()));
     }catch(e){
       if(!active)return;
-      if(motion.roomReady()&&(!e.status||e.status===410||e.status===429||e.status>=500)){
+      if(motion.roomReady()&&e.status===410){handlers.onRaid?.(0);close();handlers.onGone();return;}
+      if(motion.roomReady()&&(!e.status||e.status===429||e.status>=500)){
         // O grupo já admitido continua pelo canal direto durante a queda.
         // O mesmo lote pendente pode ser confirmado pelo relay quando ele voltar.
         retrying=true;delay=10000;return;

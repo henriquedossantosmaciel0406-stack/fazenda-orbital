@@ -57,3 +57,19 @@ export function planetPaint(){
   texture.wrapT=THREE.ClampToEdgeWrapping;
   return texture;
 }
+
+// Repeatable patches of packed earth with staggered furrows and pebble highlights.
+export function soilPaint(){
+  const tex=paintedTexture(384,384,(u,v)=>{
+    const x=u*tau,y=v*tau;
+    const streaks=Math.sin(x*9+.4*Math.cos(y*3)+.28*Math.sin(4*x+y));
+    const dab=Math.sin(x*3+Math.cos(2*y))*Math.cos(y*4+Math.sin(x));
+    const dx=u*12,dz=v*15;
+    const seed=Math.sin(Math.floor(dx)*76.35+Math.floor(dz)*41.82)*735.865;
+    const pebble=Math.hypot((dx%1-.5)*.61,dz%1-.5)<.145&&seed%1>.65;
+    const grain=Math.sin(137*x+32*y)*Math.cos(81*y-22*x);
+    const value=Math.round(222+dab*15+(streaks>.78?10:streaks<-.88?-14:0)+grain*5);
+    return pebble?(dz%1>.49?0xffe9c5:0x92766e):(value<<16)|((value-6)<<8)|(value-12);
+  });
+  tex.repeat.set(6,7);return tex;
+}

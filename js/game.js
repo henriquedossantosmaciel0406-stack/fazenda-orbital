@@ -995,7 +995,7 @@ function openMarket() {
       else if (kind === 'crystal') color = 0x59E6FF;
       items.push({
         thumb:kind==='mut'?key.split(':')[1]:kind==='crystal'?'crystal':key,title: itemName(kind, key), color, desc: price + ' CR por unidade · '+count+' em estoque',
-        tag: extra || 'Reputação +' + Math.round((priceBonus() - 1) * 100) + '%', tagCls: extra ? 'gold' : '',
+        tag: extra || 'Bônus de venda +' + Math.round((priceBonus() - 1) * 100) + '%', tagCls: extra ? 'gold' : '',
         buttons: [
           { label: 'Vender 1', onClick: () => sellItem(kind, key, 1) },
           { label: 'Vender tudo (' + (price * count) + ' CR)', onClick: () => sellItem(kind, key, count) }
@@ -1298,6 +1298,7 @@ function updateResources(dt, day) {
 const daylight=new THREE.Color(0xfff4d9), twilight=new THREE.Color(0xffb07a);
 const moonlight=new THREE.Color(0xa2b9e7), nightFill=new THREE.Color(0x8495ca);
 const skyFill=new THREE.Color(0xd7f1ff);
+const groundDay=new THREE.Color(0xb3ac8d),groundNight=new THREE.Color(0x665596),groundDusk=new THREE.Color(0xe59876);
 function updateDayNight(dt) {
   state.time += dt / CONFIG.dayLength * 24;
   if (state.time >= 24) {
@@ -1317,13 +1318,15 @@ function updateDayNight(dt) {
   world.sun.intensity = (0.38 + day * 2.16) * wv.light;
   world.sun.position.set(c.x + Math.cos(ang) * 40, 25 + day * 25, c.z + Math.sin(ang) * 40);
   world.sun.target.position.set(c.x, 0, c.z); world.sun.target.updateMatrixWorld();
-  world.hemi.intensity = 0.44 + 0.65 * day;
+  world.hemi.groundColor.copy(groundNight).lerp(groundDay,daylightMix).lerp(groundDusk,sunset*.74);
+  world.hemi.intensity = 0.52 + 0.62 * day;
   scene.background.lerpColors(NIGHT, DAYC, day);
   if (wv.amount > 0.01) scene.background.lerp(bgTmp.copy(wv.color).multiplyScalar(0.4 + 0.6 * day), wv.amount);
   scene.fog.color.copy(scene.background);
   updateScenery(dt, clock, ang, camera, world.sun, wv, rainLevel());
   world.stars.material.opacity = THREE.MathUtils.clamp(1 - day * 2.2, 0, 1);
   paintSky(dt,state.event?.id||null,camera,world.skyUniforms,scene,world,day);
+  scene.fog.color.lerp(world.skyUniforms.uHor.value,.65);
   return day;
 }
 

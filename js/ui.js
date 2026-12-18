@@ -225,6 +225,9 @@ export function row(o) {
   const r = el('div', 'shop-item' + (o.locked ? ' locked' : '') + (o.done ? ' done' : ''));
   const info = el('div', 'info');
   const head = el('div', 'head');
+  if(o.thumb?.startsWith('pet-')){
+    r.classList.add('pet-ticket');r.dataset.pet=o.thumb.slice(4);
+  }
   if(o.thumb){const tile=el('div','product-image');tile.append(thumbnail(o.thumb));r.append(tile);}
   else if (o.icon || o.color != null) {
     const i = el('span', 'ico'); i.textContent = o.icon || '';
@@ -617,14 +620,14 @@ export async function showLogin() {
       separate=other;
       mira.setAttribute('aria-pressed',String(other));orbit.setAttribute('aria-pressed',String(!other));
       msg.textContent='';$('authPass').value=$('authPass2').value=field.value=$('recoverKey').value='';
-      $('authLocation').textContent=other?'Mira · Fazenda nova com salvamento online. Use outra senha. Seu perfil original fica separado.':cloudPaused?'Original em pausa. Você pode tentar entrar de novo ou criar uma fazenda separada em Mira.':'Conta original · Seu progresso acompanha você.';
+      $('authLocation').textContent=other?(cloudPaused?'Original em pausa. ':'')+'Mira salva uma nova fazenda online. Use outra senha. Os perfis são separados.':cloudPaused?'Original em pausa. Você pode tentar entrar de novo ou criar uma fazenda separada em Mira.':'Conta original · Seu progresso acompanha você.';
       toggleInvite();
     }
     if(hosted){
       orbit.type=mira.type='button';orbit.onclick=()=>selectRealm(false);mira.onclick=()=>selectRealm(true);
       realms.append(orbit,mira);box.querySelector('.auth-tabs').before(realms,$('authLocation'));
       $('authPass2Row').after(invite);$('authNick').addEventListener('input',toggleInvite);
-      selectRealm(lastNick().startsWith('~'));
+      selectRealm(cloudPaused||lastNick().startsWith('~'));
     }
     const setMode=m=>{if(busy)return;
       mode=m;toggleInvite();msg.textContent='';
@@ -773,7 +776,7 @@ export function petRows(shop){
           if(state.money<def.cost)return;
           state.money-=def.cost;state.adoptedPets.push(key);bus.emit('adopt',{key});
         }
-        state.activePet=active?null:key;save();play('buy');
+        state.activePet=active?null:key;save(true);play('buy');
         showToast(active?def.name+' foi descansar':def.name+' está com você','good');
       }}]};
   });

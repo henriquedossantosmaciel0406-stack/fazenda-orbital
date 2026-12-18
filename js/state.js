@@ -109,8 +109,8 @@ export function reputation() {
 }
 export const perk = id => (state.prestige && state.prestige.upgrades[id]) || 0;
 export const cropUnlocked = c => state.level >= c.level && state.prestige.rank >= (c.prestige || 0);
-export const priceBonus = () => (1 + Math.min(0.4, reputation() / 400)) * (1 + 0.05 * perk('market') + 0.04 * perk('cash'));
-export const stockLimit = () => (dragonActive()?200:0) + 20*perk('carga') + 30*state.tools.satchel + 25*state.prestige.rank + CONFIG.baseStockLimit + structuresOf('silo').reduce((a, s) => a + 80 * s.level, 0);
+export const priceBonus = () => (state.activePet==='deer'?1.15:1)*(1 + Math.min(0.4, reputation() / 400)) * (1 + 0.05 * perk('market') + 0.04 * perk('cash'));
+export const stockLimit = () => (dragonActive()?200:state.activePet==='panda'?60:0) + 20*perk('carga') + 30*state.tools.satchel + 25*state.prestige.rank + CONFIG.baseStockLimit + structuresOf('silo').reduce((a, s) => a + 80 * s.level, 0);
 export const maxEnergy = () => 20*state.tools.cell + CONFIG.baseMaxEnergy + 15 * perk('energy') + structuresOf('battery').reduce((a, s) => a + 60 * s.level, 0);
 export function stockUsed() {
   let n = 0;
@@ -122,7 +122,7 @@ export function stockUsed() {
 }
 export const treeLimit = () => CONFIG.baseTreeLimit + 4 * state.land.orchard;
 export const soilGrowth = () => (1 + 0.10 * state.prestige.rank)*(1 + 0.08 * state.land.soil)*(dragonActive()?2:state.activePet==='turtle'?1.2:1);
-export const soilDouble = () => 0.05 * state.land.soil;
+export const soilDouble = () => 0.05 * state.land.soil+(state.activePet==='moth'?.12:0);
 export const mutKey = (m, c) => m + ':' + c;
 export const stockFree = () => Math.max(0, stockLimit() - stockUsed());
 export const droneLimit = () => 4;

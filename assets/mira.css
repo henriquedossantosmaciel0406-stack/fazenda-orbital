@@ -1,0 +1,61 @@
+/* Mira • enamel signs, copper trim and constellation charts */
+#app{--hull:0 0 0 2px #7499ae,0 0 0 5px #101831,0 9px 0 4px #101831b0;--night:#14233e;--lake:#294264;--leaf:#83f1c2;--sun:#ffcf73}
+#app :is(#login,#menu).welcome{overflow-y:auto;align-items:safe center}
+#app :is(#login,#menu).welcome .menu-card{
+  position:relative;max-height:calc(100dvh - 65px);overflow:auto;scrollbar-width:thin;scrollbar-color:#537799 #101931;
+  background:linear-gradient(135deg,#2b4163aa,transparent 50%),repeating-linear-gradient(0deg,#fff0 0 3px,#0c163315 3px 4px),#14223e;
+  padding:17px 21px 19px;gap:9px;border-top:4px solid #efae66;box-shadow:inset 0 3px #ffd889,var(--hull)
+}
+#app .welcome .menu-card::before{
+  content:"";display:block;flex:none;height:7px;
+  background:radial-gradient(circle,#ffe8af 0 2px,#b77954 2px 3px,transparent 3px) left/8px 7px no-repeat,
+  radial-gradient(circle,#ffe8af 0 2px,#b77954 2px 3px,transparent 3px) right/8px 7px no-repeat,
+  repeating-linear-gradient(120deg,transparent 0 4px,#6485a7 4px 7px) center/53px 7px no-repeat
+}
+#app .welcome>h1::after{content:"✦   ARQUIPÉLAGO DE MIRA   ✦";display:block;text-align:center;font:700 clamp(11px,1.35vw,17px) var(--type);letter-spacing:.23em;color:#fff3cc;text-shadow:0 2px #172745,0 0 6px #172745;margin-top:8px}
+#app #login .realm-choice{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#app #login .realm-choice button{padding:8px 4px;color:#c2dbf6;line-height:1.2}
+#app #login .realm-choice button::before{content:"";display:inline-block;width:13px;height:13px;margin:0 10px 0 2px;background:#ef9162;box-shadow:inset -4px -4px #95486f;transform:rotate(45deg)}
+#app #login .realm-choice button+button::before{background:#76f5cd;box-shadow:inset -4px -4px #228692}
+#app #login .realm-choice button[aria-pressed=true]{color:#fff2c9;border-color:#ffcb77;box-shadow:inset 0 -4px #182844;background:#375376}
+#app #login #authLocation{line-height:1.25;font-size:14px;color:#d9eafa;text-align:left;margin:0 0 3px;padding-left:10px;border-left:3px solid #7499ae}
+#app #login .auth-tabs button{padding-block:6px}
+#app #login form{gap:7px}
+#app .welcome :is(#authSubmit,#startBtn){letter-spacing:1px;box-shadow:inset 0 3px #d3ffdd,inset 0 -5px #329690,0 3px #0e1830}
+#app #hud .hud-card.top-left{background:linear-gradient(115deg,#14213bf7,#203e59ed);border:2px solid #12203a;box-shadow:inset 0 3px #7090a9,inset 0 -3px #364d70,3px 4px #0815258c}
+#app #hud .money-row .lvl{background:#385578;color:#ffdb80;border-bottom:2px solid #102340}
+#app #hud .meter .fill{background-image:linear-gradient(#ffffff40 0 19%,transparent 19% 76%,#09214233 76%),repeating-linear-gradient(90deg,transparent 0 13px,#10234473 13px 15px)}
+#app #hud #hotbar .slot{border:2px solid #14223c;box-shadow:inset 0 3px #54759a,inset 0 -4px #152d49,0 3px #0c1734;background:linear-gradient(135deg,#3e5d7d,#243753);transition:transform .14s ease}
+#app #hud #hotbar .slot.active{background:linear-gradient(#946444,#604439);box-shadow:inset 0 3px #ffda92,inset 0 -4px #432d38,0 5px #141935;transform:translateY(-4px)}
+#app #modal.panel .modal-head{background:linear-gradient(90deg,#304569 18%,#20355699),repeating-linear-gradient(120deg,#537299 0 5px,#243557 5px 11px);border-bottom:3px solid var(--accent,#7ee5cb)}
+#app #modal.panel .modal-head h3::before{clip-path:polygon(50% 0,65% 36%,100% 50%,65% 62%,50% 100%,35% 62%,0 50%,35% 36%)}
+#app #modal[data-view=pause] .wallet-line{padding:10px 14px;background:linear-gradient(90deg,#14213dd9,#15234290),url("scenes/orbital-dawn.png") 50% 52%/cover;border-bottom:2px solid #7ba0ac}
+#app #modal[data-view=pause] .menu-list button.secondary:hover{background:#36597c;color:#ffdb8d;box-shadow:inset 4px 0 var(--sun)}
+#app #modal[data-view=admin] .rick-shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+#app #modal[data-view=admin] .rick-shortcuts button{display:grid;grid-template-columns:1fr;gap:6px;text-align:left;position:relative;padding:4px 4px 9px;overflow:hidden;color:#ffe0a1;font-weight:700;text-indent:5px;background:#263d62;border:2px solid #50688e}
+#app #modal[data-view=admin] .rick-shortcuts button:hover{border-color:var(--sun)}
+#app #modal[data-view=admin] .rick-shortcuts img{width:100%;height:clamp(53px,8vw,98px);object-fit:cover;border-bottom:2px solid #101936}
+#app #modal[data-view=admin] .freires-card{border-color:#e39455;margin-bottom:12px;background:linear-gradient(110deg,#462e47,#233964);display:flow-root}
+.freires-card img{float:right;width:27%;max-width:180px;margin:0 0 8px 14px;image-rendering:pixelated}
+#app #modal .shop-item.pet-ticket{--pet:#77d2d2;border-left:4px solid var(--pet)}
+#app #modal .pet-ticket[data-pet=moth]{--pet:#bb97ff}
+#app #modal .pet-ticket[data-pet=deer]{--pet:#ffcd66}
+#app #modal .pet-ticket[data-pet=panda]{--pet:#ff8f65}
+#app #modal .shop-item.pet-ticket .product-image{background:radial-gradient(ellipse,#46668a,#182843);box-shadow:inset 0 -3px #172339;border:2px solid var(--pet)}
+#app #modal .pet-ticket .item-model{filter:drop-shadow(0 3px #10163370);image-rendering:pixelated}
+#app #hud #freires:not([hidden]){position:fixed;bottom:22%;left:50%;transform:translateX(-50%);z-index:18;pointer-events:auto;white-space:pre-line;color:#fff2b8;background:#632f48;border:2px solid #ffb65a;box-shadow:0 0 0 3px #191837,0 5px #1c1936;font:700 15px/1.2 var(--type);padding:7px 15px;max-width:60vw}
+#app #hud #freires.ready{color:#173747;background:#87efbb;border-color:#ffe19b}
+.pulse-rail{position:relative;height:30px;margin:20px 5px;background:repeating-linear-gradient(90deg,#203754 0 16px,#34536d 16px 18px);outline:2px solid #668fa5}
+.pulse-rail i,.pulse-rail b{position:absolute;inset-block:0;background:#168e7b;border-inline:2px solid #93ffbc}
+.pulse-rail b{inset-block:-5px;width:5px;transform:translateX(-50%);border:1px solid #fff;background:#ffdc78;box-shadow:0 0 10px #ffbd48}
+.sentinels{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0}
+.sentinels button[aria-pressed=true]{background:#983855!important;box-shadow:inset 0 0 12px #ff7359;color:white!important}
+@media(max-width:700px){
+  #app #modal[data-view=admin] .rick-shortcuts{grid-template-columns:repeat(2,1fr)}
+  #app #modal[data-view=admin] .rick-shortcuts button{font-size:13px}
+  #app #hud #freires:not([hidden]){font-size:12px;bottom:25%;padding:5px 8px;max-width:48vw}
+  #app #login.welcome .menu-card{padding:13px;gap:7px;max-height:none;overflow:visible}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #app #login.welcome .menu-card{max-height:calc(100dvh - 38px);overflow:auto}
+}

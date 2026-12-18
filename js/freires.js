@@ -26,7 +26,7 @@ export function freires(room,camera,offset,refresh){
         if(d<best){best=d;pick={id:r.id,plant,crop};}
       }
     }
-    const label=wait>now?'Aguarde '+Math.ceil((wait-now)/1000)+' s':pick?'Roubar '+CONFIG.crops[pick.crop].name+' · G':'Visite um canteiro maduro · M';
+    const label=wait>now?'Aguarde '+Math.ceil((wait-now)/1000)+' s':pick?'Roubar '+CONFIG.crops[pick.crop].name+' · V':'Visite um canteiro maduro · M';
     const title='Freires gulosão  /  '+Math.ceil((end-now)/1000)+' s\n'+label;
     if(badge.textContent!==title)badge.textContent=title;
     badge.hidden=false;badge.classList.toggle('ready',!!pick&&now>=wait);
@@ -60,6 +60,6 @@ export function freires(room,camera,offset,refresh){
     }catch{protect=0;}
   }
   badge.onclick=steal;
-  addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)void steal();});
+  addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)void steal();});
   return {tick,sync,receive,active};
 }

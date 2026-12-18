@@ -91,6 +91,9 @@ function sculpture(){
 
 // Head centre and radii, hip spacing, stride frequency (radians/sec).
 const breeds={
+  moth:   {fur:0x9c8af7,head:[.58,.225,.257,.251,.228],hips:[.102,.132],rate:14},
+  panda:  {fur:0xc95836,head:[.581,.282,.33,.272,.251],hips:[.153,.221],rate:11},
+  deer:   {fur:0xd9803d,head:[.777,.311,.236,.231,.239],hips:[.115,.226],rate:12},
   cat:    {fur:0x8496b3,head:[.635,.245,.292,.253,.249],hips:[.137,.191],rate:12},
   dog:    {fur:0xed9b47,head:[.558,.316,.304,.259,.256],hips:[.151,.255],rate:15},
   rabbit: {fur:0xd4c5ef,head:[.555,.234,.275,.255,.242],hips:[.126,.17],rate:10},
@@ -110,6 +113,10 @@ function face(m,p){
   const iris=cat?0x60d7bd:bun?0xb082ce:p.low?0x6fc9c7:0xe48c45;
   for(const s of sides){
     const x=s*spacing,z=d*Math.sqrt(1-(spacing/w)**2)-.004;
+    if(type==='panda'){
+      oval(h,milk,x*1.06,.032,z-.046,.107,.095,.055,-s*.28,0,s*.55);
+      oval(h,0x582e3d,x*1.05,-.018,z-.02,.087,.065,.035,-s*.38,0,s*.5);
+    }
     const r=type==='turtle'?.041:.052;
     const eye=joint(eyes,'Eye'+s,x,0,z);
     eye.userData.turn=s*.39;
@@ -164,7 +171,26 @@ function face(m,p){
 function ears(m,p){
   const {joint,oval,sweep}=m,{head:h,spec:{fur},type}=p;
   for(const s of sides){
-    if(type==='axolotl'){
+    if(type==='moth'){
+      const g=joint(h,'Antenna'+s,s*.087,.19,0);
+      p.ears.push({g,s,i:0,angle:.42});
+      sweep(g,ink,[[0,0,0,.019],[0,.135,.022,.013],[.035*s,.223,.062,.012]]);
+      oval(g,gold,.035*s,.227,.062,.038,.047,.038);
+    }else if(type==='deer'){
+      const g=joint(h,'Velvet'+s,s*.154,.079,-.04);
+      p.ears.push({g,s,i:0,angle:1.03});
+      oval(g,fur,0,.118,0,.08,.155,.044);
+      oval(g,milk,0,.119,.025,.049,.128,.031);
+      for(const [x,y,len,rz] of [[.119,.26,.137,-.24],[.175,.401,.111,-.6],[.121,.395,.078,.41],[.24,.465,.066,-1.31]])
+        oval(h,gold,x*s,y,-.04,.031,len,.031,s*rz);
+      oval(h,0x76fadd,.239*s,.489,-.04,.038,.071,.033,-s*.49);
+      for(let j=0;j<3;j++)oval(h,milk,s*(.033+j*.038),.169-j*.019,.158,.015,.017,.015);
+    }else if(type==='panda'){
+      const g=joint(h,'Fluff'+s,.211*s,.18,-.067);
+      p.ears.push({g,s,i:0,angle:.46});
+      oval(g,milk,0,.05,0,.109,.125,.065);
+      oval(g,ink,0,.066,.036,.075,.084,.043);
+    }else if(type==='axolotl'){
       for(let i=0;i<3;i++){
         const g=joint(h,'Gill'+s+i,s*(.27-.028*i),-.062+.065*i,-.043);
         p.ears.push({g,s,i,angle:1.81-i*.58});
@@ -201,11 +227,29 @@ export function makeCompanion(type){
   const spec=breeds[type],{fur,hips:[X,Z],head:[Y,D]}=spec;
   const turtle=type==='turtle',ax=type==='axolotl',low=turtle||ax;
   const dog=type==='dog',bun=type==='rabbit',fox=type==='fox';
-  const height=low?.216:dog?.335:.386;
+  const height=type==='deer'?.515:low?.216:dog?.335:.386;
   const base=joint(null,'Root'),body=joint(base,'Spine',0,height,0);
   const head=joint(body,'Head',0,Y-height,D);
   const p=root.userData.pet={type,spec,body,head,low,height,legs:[],ears:[],phase:0};
   face(m,p);ears(m,p);
+  if(type==='moth'){
+    p.wings=[];
+    for(const s of sides){
+      const wing=joint(body,'Luna'+s,.118*s,.106,-.07);p.wings.push({wing,s});
+      for(const [x,y,z,w,h,c] of [[.239,.092,0,.353,.18,0x45377e],[.242,.117,.016,.305,.143,0x7cdaca],[.316,.157,.049,.104,.094,0x524497],[.318,.161,.071,.051,.046,gold],[.159,-.102,-.032,.267,.118,0x6d52bd],[.173,-.108,-.011,.213,.083,0xf2a0df]]){
+        oval(wing,c,x*s,y,z,w,h,.042,s*(y<0?-.54:.54));
+      }
+    }
+    oval(body,0xfce1a4,0,.126,.11,.248,.14,.144);
+  }
+  if(type==='panda')for(const s of sides){
+    oval(body,0x194657,s*.208,.018,-.105,.097,.159,.175);
+    oval(body,0x43b4ab,s*.235,.085,-.104,.097,.087,.184);
+    oval(body,gold,s*.324,.049,-.103,.019,.036,.037);
+  }
+  if(type==='deer')for(const s of sides)for(let i=0;i<5;i++)
+    oval(body,milk,s*.18,.052+.042*(i%2),-.245+.075*i,.018,.029,.028);
+
   const w=turtle?.334:ax?.176:dog?.232:.203;
   oval(body,fur,0,0,-.035,w,low?.125:.211,Z+.156);
   oval(body,milk,0,low?-.068:-.057,.043,w*.91,low?.079:.16,Z+.066);
@@ -236,7 +280,11 @@ export function makeCompanion(type){
   }
   const tail=p.tail=joint(body,'Tail',0,.013,-Z-.07);
   const tip=p.tip=joint(tail,'Tip',0,.19,-.274),bend=[tip,(x,y,z)=>clamp((-z+y-.23)*2.6)];
-  if(fox||dog){
+  if(type==='panda'){
+    for(let i=0;i<8;i++)oval(tail,i%2?0x713438:0xee9044,0,.027*i,-.086*i,.116,.118,.104,0,0,0,bend);
+  }else if(type==='deer'||type==='moth'){
+    oval(tail,type==='moth'?gold:milk,0,.036,-.081,.085,.074,.119,0,.33);
+  }else if(fox||dog){
     const k=dog?.49:1;
     const plume=(c,rows)=>sweep(tail,c,rows.map(r=>[0,...r.map(v=>v*k)]),alongX,bend,16);
     plume(fur,[[0,0,.056],[.042,-.17,.12],[.12,-.29,.153],[.226,-.411,.16],[.304,-.48,.131]]);
@@ -263,6 +311,13 @@ export function animateCompanion(root,dt,t,pace){
   const a=p.phase+=dt*spec.rate*(.57+.7*pace);
   const bounce=pace*(bun?.194*Math.max(0,sin(a)):low?.013:.042)* (bun?1:.5-.5*cos(2*a));
   body.position.y=height+bounce+.008*sin(3*t);
+  if(p.wings){
+    body.position.y+=.27+.065*sin(t*3);
+    for(const {wing,s} of p.wings){
+      wing.rotation.y=s*(.32+.68*sin(t*(9+pace*5)));
+      wing.rotation.z=s*(.38+.15*cos(9*t));
+    }
+  }
   body.rotation.set((bun?.22:.047)*cos(a)*pace,(low?.19:.083)*sin(a)*pace,.06*cos(a)*pace);
   body.scale.y=1+.026*sin(3*t);
   head.rotation.set(.062*sin(2*t)+.07*pace*cos(a-.4),.23*sin(1.43*t)*(1-pace),.139*sin(1.78*t)*(1-pace));

@@ -84,6 +84,9 @@ export const PETS={
   rabbit:{name:'Coelho da lua',cost:240,desc:'Orelha caída e patas largas para saltar.'},
   fox:{name:'Raposa cometa',cost:520,desc:'Enquanto acompanha você, aumenta sua velocidade em 15%.'},
   turtle:{name:'Tartaruga de musgo',cost:680,desc:'Enquanto acompanha você, cultivos e árvores crescem 20% mais rápido.'},
+  moth:{name:'Mariposa-lua',cost:1450,desc:'Asas de céu estrelado. Aumenta a chance de colher em dobro em 12 pontos percentuais.'},
+  panda:{name:'Panda do correio',cost:2100,desc:'Leva dois alforjes de viagem. Aumenta o estoque em 60 espaços enquanto acompanha você.'},
+  deer:{name:'Cervo de âmbar',cost:3200,desc:'Galhadas de cristal e flores de sol. Aumenta em 15% o preço de venda dos itens que recebem bônus de mercado.'},
   axolotl:{name:'Axolote de orvalho',cost:840,desc:'Enquanto acompanha você, cada unidade de água da sua rega rende 30% mais.'}
 };
 export function makePet(type) {

@@ -1,7 +1,7 @@
 import {buildDistricts,posts,reserve} from './districts.js';
 import {planetAt} from './planets.js';
 import {planetGarden,merchantWagon} from './colony-models.js';
-import {meadowPaint,seaPaint,planetPaint} from './landscape-paint.js';
+import {meadowPaint,seaPaint,planetPaint,soilPaint} from './landscape-paint.js';
 import {cloudField} from './weather.js';
 import { buildTown } from './town.js';
 import { finishStructure } from './workshop.js';
@@ -35,6 +35,12 @@ export function geo(kind, ...a) {
     geoCache.set(key, g);
   }
   return g;
+}
+const beds=new Map();
+let soilMap;
+export function bedMaterial(tone){
+  if(!beds.has(tone))beds.set(tone,new THREE.MeshToonMaterial({color:tone,map:soilMap??=soilPaint(),gradientMap:toonGradient}));
+  return beds.get(tone);
 }
 const matCache = new Map();
 export function mat(color, o = {}) {
@@ -495,7 +501,7 @@ export function createWorld(scene,rank=0) {
     field.position.set(-55,.009,-43); field.receiveShadow=true;scene.add(field,planetGarden(rank));
   }
   // --- Solo da fazenda e area de plantio ---
-  const soil = M(geo('box', 40, 0.2, 44), mat(destination.soil, { roughness: 1, flatShading: false }));
+  const soil = M(geo('box', 40, 0.2, 44), bedMaterial(destination.soil));
   soil.position.set(-32, 0.1, -24.5); soil.receiveShadow = true; scene.add(soil);
   const plaza = M(geo('box', 48, 0.16, 42), mat(0x94c977, { roughness: 0.9, flatShading: false }));
   plaza.position.set(30, 0.08, 25); plaza.receiveShadow = true; scene.add(plaza);
